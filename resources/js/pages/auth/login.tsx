@@ -1,6 +1,8 @@
+import { Eye, EyeOff } from 'lucide-react';
 import { FormEvent, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
+import { Button } from '@/components/ui/button';
 import { LegacyButton } from '@/components/ui/legacy-button';
 import { Field } from '@/components/ui/primitives';
 import { api, explain, setToken } from '@/lib/api';
@@ -12,6 +14,7 @@ import { useMe } from '@/providers/session-provider';
 export function Login() {
   const nav = useNavigate(); const location = useLocation(); const { reload } = useMe(); const [err, setErr] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<AuthField, string>>>({});
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null); const passwordRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false); const submitLock = useRef(false);
   const next = safeLoginReturn(new URLSearchParams(location.search).get('next'));
@@ -45,12 +48,17 @@ export function Login() {
     </Field>
     {fieldErrors.email && <p className="field-error" id="login-email-error" role="alert">{fieldErrors.email}</p>}
     <Field className="">Password
-      <input ref={passwordRef} name="password" type="password" autoComplete="current-password" required
+      <input ref={passwordRef} id="login-password" name="password" type={passwordVisible ? 'text' : 'password'} autoComplete="current-password" required
         aria-invalid={Boolean(fieldErrors.password)} aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
         onInvalid={() => setFieldErrors(previous => ({ ...previous, password: 'Enter your password.' }))}
         onChange={() => clearField('password')} />
     </Field>
     {fieldErrors.password && <p className="field-error" id="login-password-error" role="alert">{fieldErrors.password}</p>}
+    <Button type="button" variant="ghost" size="sm" className="justify-self-start" aria-controls="login-password"
+      onClick={() => setPasswordVisible(visible => !visible)}>
+      {passwordVisible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+      {passwordVisible ? 'Hide password' : 'Show password'}
+    </Button>
     {err && <p className="err" role="alert">{err}</p>}<LegacyButton className="" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</LegacyButton>
-    <p className="muted">New here? <Link to={next === '/' ? '/register' : `/register?next=${encodeURIComponent(next)}`}>Create an account</Link></p></form>;
+  </form>;
 }

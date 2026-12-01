@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { mockMarketplace } from './support/mock-marketplace';
 
 // Synthetic browser acceptance only. No real student record or live DB mutation.
-test('listing card keeps Like and Save independent and shows views on wider screens', async ({ page }) => {
+test('listing card keeps Like and Save independent and shows views', async ({ page }) => {
   const state = await mockMarketplace(page, 'buyer');
   await page.route('**/api/v1/saved/91', route => route.fulfill({ json: {} }));
   await page.goto('/explore');
@@ -10,9 +10,8 @@ test('listing card keeps Like and Save independent and shows views on wider scre
   await expect(card).toBeVisible();
   await expect(card.getByText('Only 3 left')).toBeVisible();
   const views = card.locator('.listing-view-count');
-  const compact = (page.viewportSize()?.width ?? 0) <= 700;
-  if (compact) await expect(views).toBeHidden();
-  else await expect(card.getByRole('img', { name: '298 listing views' })).toHaveText('298');
+  await expect(card.getByRole('img', { name: '298 listing views' })).toBeVisible();
+  await expect(views).toHaveText('298');
   const like = card.getByRole('button', { name: 'Appreciate this listing; 0 appreciations' });
   await expect(like).toHaveText('0');
   await like.click();
@@ -22,7 +21,7 @@ test('listing card keeps Like and Save independent and shows views on wider scre
   await unlike.click();
   await expect(like).toHaveText('0');
   await expect.poll(() => state.appreciatedListings.has(91)).toBe(false);
-  if (!compact) await expect(views).toHaveText('298');
+  await expect(views).toHaveText('298');
   await card.hover();
   await card.getByRole('button', { name: 'Save for later' }).click();
   const saved = card.getByRole('button', { name: 'Remove from saved' });

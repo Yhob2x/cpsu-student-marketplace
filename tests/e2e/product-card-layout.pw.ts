@@ -142,6 +142,8 @@ test('mobile trending rail uses compact cards for services with unavailable phot
 
 for (const path of ['/', '/explore']) {
   test(`price and seller rows align across listings with different amounts of detail on ${path}`, async ({ page }) => {
+    const mobile = test.info().project.name === 'mobile-chrome';
+    if (mobile) await page.setViewportSize({ width: 320, height: 844 });
     await mockMarketplace(page, 'buyer');
     const items = [
       { ...syntheticListing, images: [photo], title: 'Calculus textbook with practice exercises and student notes', category: { ...syntheticListing.category, name: 'Textbooks and supplementary learning materials' } },
@@ -159,14 +161,22 @@ for (const path of ['/', '/explore']) {
     await expect(cards.nth(1).locator('.market-card__badge')).toHaveText('Service');
 
     const category = cards.first().locator('.market-card__category');
-    if (test.info().project.name === 'mobile-chrome') {
+    if (mobile) {
       await expect(category).toBeHidden();
-      await expect(cards.first().locator('.listing-view-count')).toBeHidden();
-      const campus = await cards.first().locator('.market-card__campus').boundingBox();
-      const like = await cards.first().locator('.listing-appreciation-action').boundingBox();
+      const card = cards.first();
+      const views = card.getByRole('img', { name: '298 listing views' });
+      await expect(views).toBeVisible();
+      const campus = await card.locator('.market-card__campus').boundingBox();
+      const campusName = await card.locator('.market-card__campus span').boundingBox();
+      const like = await card.locator('.listing-appreciation-action').boundingBox();
+      const view = await views.boundingBox();
+      const bounds = await card.boundingBox();
+      expect(campusName!.width).toBeGreaterThan(0);
       expect(campus!.x + campus!.width).toBeLessThanOrEqual(like!.x);
       expect(campus!.y).toBeGreaterThanOrEqual(like!.y);
       expect(campus!.y + campus!.height).toBeLessThanOrEqual(like!.y + like!.height);
+      expect(like!.x + like!.width).toBeLessThanOrEqual(view!.x);
+      expect(view!.x + view!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width);
     } else {
       await expect(category).toBeVisible();
     }

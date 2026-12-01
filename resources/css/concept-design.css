@@ -370,8 +370,7 @@ header.top .site-masthead .brand-short { font: 700 19px/1.2 var(--font-body); co
   .market-card__details { padding-block-start: 0; }
   .market-card__badge,
   .market-card__category,
-  .market-card__seller .seller-avatar,
-  .market-card__footer .listing-view-count { display: none; }
+  .market-card__seller .seller-avatar { display: none; }
   .product-card .market-card__seller .listing-store-rating {
     margin-inline-start: 2px;
     color: var(--ink-soft);

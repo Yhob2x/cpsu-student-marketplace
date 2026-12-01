@@ -128,7 +128,7 @@ export function Profile() {
 
       <Panel as="section" className="profile-settings" aria-labelledby="account-settings-heading">
         <h2 id="account-settings-heading">Account settings</h2>
-        <form className="stack" onSubmit={save}>
+        {staff ? <form className="stack" onSubmit={save}>
           <Field className="" htmlFor="profile-display-name">Display name</Field>
           <input id="profile-display-name" value={name} disabled={busy} onChange={e => {
             setName(e.target.value);
@@ -141,7 +141,7 @@ export function Profile() {
           <LegacyButton className="profile-save-button" disabled={busy || !nameChange.canSave}>{busy ? 'Saving...' : 'Save changes'}</LegacyButton>
           {ok && <p className="profile-save-success" role="status"><Icon name="check" size={16} />{ok}</p>}
           {err && <p className="err" role="alert">{err}</p>}
-        </form>
+        </form> : <p className="muted profile-name-help">Your student account uses your full name. The account name is read-only.</p>}
       </Panel>
 
       <Panel as="section" className="profile-shortcuts-panel">
@@ -172,6 +172,9 @@ export function Profile() {
             <Icon name="chevronDown" size={20} />
           </summary>
           <div className="profile-store-editors">
+            <Link className="profile-store-link" to={`/stores/${me.storeId}`}>
+              View public store <Icon name="arrow" size={16} />
+            </Link>
             <SellerStoreDetails storeId={me.storeId} onSaved={() => setStoreDetailsVersion(n => n + 1)} />
             <SellerAvatarEditor storeId={me.storeId} refreshVersion={storeDetailsVersion} />
           </div>

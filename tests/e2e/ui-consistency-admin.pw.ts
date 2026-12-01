@@ -95,12 +95,12 @@ test('admin overview supports keyboard chart inspection and contained table scro
   await expect(page.locator('.university-dashboard')).toHaveCSS('color-scheme', 'dark');
 });
 
-test('student accounts show the store names in the list and detail panel', async ({ page }) => {
+test('student accounts show store names and one account status per row', async ({ page }) => {
   await mockMarketplace(page, 'admin');
   await page.route('**/api/v1/admin/users?*', route => route.fulfill({ json: {
     items: [
-      { id: 41, displayName: 'Student Seller', email: 'seller@example.test', status: 'active', roles: [], affiliations: [], storeNames: ['Campus Books', 'Art Supplies'] },
-      { id: 42, displayName: 'Student Buyer', email: 'buyer@example.test', status: 'active', roles: [], affiliations: [], storeNames: [] },
+      { id: 41, displayName: 'Student Seller', email: 'seller@example.test', status: 'active', roles: [], affiliations: [{ campus: { id: 1, code: 'MAIN' }, verificationStatus: 'verified' }], storeNames: ['Campus Books', 'Art Supplies'] },
+      { id: 42, displayName: 'Student Buyer', email: 'buyer@example.test', status: 'suspended', roles: [], affiliations: [], storeNames: [] },
     ],
     total: 2, page: 1,
   } }));
@@ -114,9 +114,14 @@ test('student accounts show the store names in the list and detail panel', async
   await expect(seller.getByText('Stores: Campus Books, Art Supplies')).toBeVisible();
   const buyer = page.getByRole('button', { name: /Student Buyer/ });
   await expect(buyer.getByText('No store')).toBeVisible();
+  await expect(seller.getByText('Active', { exact: true })).toBeVisible();
+  await expect(buyer.getByText('Suspended', { exact: true })).toBeVisible();
+  await expect(seller.locator('.admin-pill')).toHaveCount(1);
+  await expect(buyer.locator('.admin-pill')).toHaveCount(1);
   const details = page.getByRole('complementary', { name: 'Selected student account' });
   await seller.click();
   await expect(details.getByText('Stores: Campus Books, Art Supplies')).toBeVisible();
+  await expect(details.getByText('Campus: MAIN (verified)')).toBeVisible();
   await buyer.click();
   await expect(details.getByText('No store')).toBeVisible();
 

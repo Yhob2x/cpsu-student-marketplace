@@ -79,6 +79,7 @@
   position: relative; grid-template-columns: minmax(0, 2.2fr) minmax(0, .9fr) auto auto; min-height: 60px; padding: 8px 14px; gap: 12px;
   border-bottom-color: var(--admin-border); transition: background-color .16s var(--admin-ease);
 }
+.admin-workspace .admin-student-results .admin-student-row { grid-template-columns: minmax(0, 2.2fr) minmax(0, .9fr) auto; }
 .admin-workspace .admin-student-row:hover { background: var(--admin-hover); }
 .admin-workspace .admin-student-row[aria-pressed="true"] { background: var(--color-primary-light); }
 .admin-workspace .admin-student-row[aria-pressed="true"]::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--color-primary); }
@@ -92,7 +93,7 @@
 .admin-pill { display: inline-flex; align-items: center; gap: 5px; justify-self: start; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.4; white-space: nowrap; background: var(--surface-soft); color: var(--ink-soft); }
 .admin-pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .admin-workspace .admin-student-row .status.admin-pill { border: 0; }
-.admin-pill.is-active, .admin-pill.is-verified { background: var(--color-primary-light); color: var(--color-primary-dark, var(--color-primary)); }
+.admin-pill.is-active { background: var(--color-primary-light); color: var(--color-primary-dark, var(--color-primary)); }
 .admin-pill.is-danger { background: color-mix(in srgb, var(--danger) 12%, var(--paper)); color: var(--danger); }
 .admin-workspace .admin-student-detail { position: sticky; top: var(--admin-sticky-top, 88px); padding: var(--ui-space-4); }
 .admin-workspace .admin-student-detail h3 { margin: 0 0 2px; }
@@ -141,8 +142,9 @@
 @media (max-width: 860px) {
   .admin-workspace .admin-workspace-layout { display: block; }
   .admin-workspace .admin-workspace-mobile-nav select { min-height: 48px; border-radius: 12px; font-weight: 700; box-shadow: var(--admin-shadow); }
-  .admin-workspace .admin-student-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .admin-workspace .admin-student-row > .admin-student-campus, .admin-workspace .admin-student-row > .admin-pill:not(.status) { display: none; }
+  .admin-workspace .admin-student-row,
+  .admin-workspace .admin-student-results .admin-student-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .admin-workspace .admin-student-row > .admin-student-campus { display: none; }
 }
 @media (max-width: 560px) {
   .admin-workspace > .page-head { padding-bottom: var(--ui-space-3); margin-bottom: var(--ui-space-4); }

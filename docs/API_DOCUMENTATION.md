@@ -60,7 +60,7 @@ The cache contains only the existing public projections, including published con
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/me` | Own id, email, display name, roles, affiliations (campus + status), `storeId`. |
-| PATCH | `/me` | `displayName` only (2–80). |
+| PATCH | `/me` | Staff only. Updates `displayName` (2–80). Student requests return `403 account_name_read_only`. |
 | GET | `/notifications` | Last 50, newest first. |
 | POST | `/notifications/read` | Marks all unread as read, `204`. |
 | GET | `/saved` | Saved listings still published. |

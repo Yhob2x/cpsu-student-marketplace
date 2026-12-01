@@ -18,6 +18,11 @@ for (const screen of screens) {
     await mockMarketplace(page, screen.persona);
     await page.goto(screen.path);
     await expect(page.locator('main')).toBeVisible();
+    if (screen.path === '/profile') {
+      const settings = page.getByRole('region', { name: 'Account settings' });
+      await expect(settings.getByText('Your student account uses your full name. The account name is read-only.')).toBeVisible();
+      await expect(settings.getByRole('textbox')).toHaveCount(0);
+    }
     await page.waitForTimeout(200);
 
     const metrics = await page.evaluate(() => {

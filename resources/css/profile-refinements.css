@@ -36,14 +36,10 @@
   font-size: var(--ui-type-sm);
   line-height: 1.5;
 }
-.profile-page :is(.profile-name-help, .seller-store-settings__header p, .seller-avatar-editor__heading p),
-.profile-page .seller-avatar-editor__form .muted,
-.profile-page .seller-avatar-editor__photos small {
+.profile-page .profile-name-help {
   color: var(--profile-help-ink);
   line-height: 1.6;
 }
-.profile-page .seller-avatar-editor__form form p { font-size: .875rem; }
-.profile-page .seller-avatar-editor__photos small { font-size: var(--ui-type-xs); }
 .profile-page .profile-store-editors > .panel {
   border-color: var(--color-primary-light);
   box-shadow: 0 1px 3px color-mix(in srgb, var(--color-primary-dark) 5%, transparent);
@@ -54,11 +50,20 @@
   background: var(--profile-control-background);
 }
 .profile-page .profile-store-disclosure summary small { color: var(--profile-help-ink); }
-.profile-page .profile-store-editors a {
+.profile-store-link {
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-height: 44px;
   color: var(--forest);
+  font-size: var(--ui-type-sm);
+  font-weight: 700;
   text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
 }
+.profile-store-link svg { flex: none; }
 .profile-page .profile-store-editors :is(a, .btn):focus-visible,
 .profile-page .profile-settings .btn:focus-visible {
   outline: 3px solid var(--profile-focus-ink);
@@ -123,11 +128,58 @@
 @media (hover: hover) and (pointer: fine) {
   .profile-store-disclosure summary:hover { border-color: var(--sage); background: var(--surface-soft); }
 }
-.profile-store-editors { display: grid; gap: 1rem; margin-top: 1rem; }
+.profile-store-editors {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space-4);
+  margin-top: var(--ui-space-2);
+}
 .profile-store-editors > .panel { min-width: 0; margin: 0; padding: clamp(1rem, 2.5vw, 1.3rem); border-radius: var(--ui-radius-md); }
+.profile-store-editors > .profile-store-link { margin-bottom: calc(-1 * var(--ui-space-2)); }
 .profile-page .panel h2 { font-size: clamp(1.12rem, 2vw, 1.3rem); margin-bottom: 1rem; }
-.profile-page .seller-store-settings__header h2,
-.profile-page .seller-avatar-editor__heading h2 { margin-bottom: .25rem; }
+.profile-store-card,
+.profile-store-card__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-4);
+  min-width: 0;
+}
+.profile-store-card__form { flex: 1; }
+.profile-store-card__form[aria-busy="true"] { cursor: progress; }
+.profile-page .profile-store-card__header h2 { margin: 0 0 var(--ui-space-1); }
+.profile-store-card p { margin: 0; }
+.profile-store-card__header p {
+  color: var(--ink-soft);
+  font-size: var(--ui-type-sm);
+  line-height: 1.5;
+}
+.profile-page .profile-store-card .field {
+  min-width: 0;
+  margin: 0;
+}
+.profile-page .profile-store-card .field :is(input, textarea) {
+  width: 100%;
+  margin: 0;
+  font-weight: 500;
+}
+.profile-page .profile-store-card label.field input { min-block-size: 54px; }
+.profile-store-card .field textarea { resize: vertical; }
+.profile-page .profile-store-card input[type="file"] { padding: 4px var(--ui-space-2); }
+.profile-page .profile-store-card input[type="file"]::file-selector-button {
+  min-height: 44px;
+  margin-right: var(--ui-space-2);
+  font-size: var(--ui-type-sm);
+}
+.profile-store-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  margin-top: auto;
+  padding-top: var(--ui-space-3);
+  border-top: 1px solid var(--line);
+}
+.profile-store-card__actions .btn { font-size: var(--ui-type-sm); }
+.profile-store-card__notice { color: var(--forest); font-weight: 650; }
 .profile-identity { display: flex; gap: var(--ui-space-3); align-items: center; min-width: 0; margin-bottom: var(--ui-space-4); }
 .profile-avatar {
   display: grid;
@@ -291,17 +343,11 @@
   .profile-page .profile-store-disclosure:not([open]) > summary {
     min-height: 76px;
   }
-  /* The expanded Store profile is full-width; put its two editor cards
-     alongside each other in equal tracks, without overflowing narrow forms. */
-  .profile-page .profile-store-editors {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-  }
-  .profile-page .profile-store-editors > .panel { min-width: 0; height: 100%; }
-  .profile-page .seller-avatar-editor__content { grid-template-columns: minmax(0, 1fr); }
-  .profile-page .seller-avatar-editor__form,
-  .profile-page .seller-store-settings__form { min-width: 0; }
   .profile-registration-list > div { grid-template-columns: minmax(0, 1fr); gap: var(--ui-space-1); padding: var(--ui-space-3) 0; }
+}
+@media (min-width: 900px) {
+  .profile-store-editors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .profile-store-link { justify-self: end; }
 }
 @media (max-width: 860px) {
   .profile-store-disclosure { scroll-margin-top: 1rem; }
@@ -309,6 +355,7 @@
 @media (max-width: 480px) {
   .profile-store-disclosure summary { padding: var(--ui-space-3) 1rem; }
   .profile-store-editors > .panel { padding: 1rem; }
+  .profile-store-card__actions .btn { flex: 1 1 100%; }
   .profile-page .profile-grid { gap: var(--ui-space-3); }
   .profile-page .profile-grid > .panel { padding: 1rem; }
   .profile-shortcuts { gap: var(--ui-space-2); }

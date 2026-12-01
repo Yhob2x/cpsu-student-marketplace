@@ -126,6 +126,32 @@ class AuthApiTest extends TestCase
         $this->postJson('/api/v1/auth/register', $this->registration())->assertStatus(409)->assertJsonPath('error.code', 'email_taken');
     }
 
+    public function test_students_cannot_change_their_account_name(): void
+    {
+        $student = $this->account();
+        $tokens = app(AccessTokens::class);
+
+        $this->withToken($tokens->sign($student->id))
+            ->patchJson('/api/v1/me', ['displayName' => 'Different Name'])
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'account_name_read_only');
+
+        $this->assertSame('Test Student', $student->refresh()->displayName);
+    }
+
+    public function test_staff_can_still_change_their_display_name(): void
+    {
+        $reviewer = $this->account('reviewer@example.test');
+        UserRole::create(['userId' => $reviewer->id, 'role' => 'campus_reviewer', 'campusId' => $this->campus->id]);
+        $tokens = app(AccessTokens::class);
+
+        $this->withToken($tokens->sign($reviewer->id))
+            ->patchJson('/api/v1/me', ['displayName' => 'Updated Reviewer'])
+            ->assertOk();
+
+        $this->assertSame('Updated Reviewer', $reviewer->refresh()->displayName);
+    }
+
     public function test_login_preserves_password_exactly_and_hides_account_state(): void
     {
         $this->account();

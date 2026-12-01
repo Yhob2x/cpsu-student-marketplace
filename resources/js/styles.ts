@@ -10,7 +10,6 @@ import '../css/storefront.css';
 import '../css/stores-in-results.css';
 import '../css/most-followed-stores.css';
 import '../css/meetup-map.css';
-import '../css/seller-store-details.css';
 import '../css/seller-avatar-editor.css';
 import '../css/catalog-admin.css';
 import '../css/admin-workspace.css';

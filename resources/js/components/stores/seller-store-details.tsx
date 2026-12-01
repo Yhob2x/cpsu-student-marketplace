@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 
 import { LegacyButton } from '@/components/ui/legacy-button';
 import { api, explain } from '@/lib/api';
@@ -42,13 +41,13 @@ export function SellerStoreDetails({ storeId, onSaved }: { storeId: number; onSa
     } catch (e) { setError(explain(e)); }
     finally { setSaving(false); }
   };
-  return <section className="panel seller-store-settings" aria-labelledby="seller-store-details-title">
-    <div className="seller-store-settings__header">
-      <div><h2 id="seller-store-details-title">Store details</h2><p className="muted">Choose the name and description students see when they visit your store.</p></div>
-      <Link to={`/stores/${storeId}`}>View my store</Link>
-    </div>
+  return <section className="panel profile-store-card" aria-labelledby="seller-store-details-title">
+    <header className="profile-store-card__header">
+      <h2 id="seller-store-details-title">Store details</h2>
+      <p>Edit the name and description students see.</p>
+    </header>
     {loading && <p role="status">Loading store details…</p>}
-    {saved && <form onSubmit={save} className="seller-store-settings__form">
+    {saved && <form onSubmit={save} className="profile-store-card__form">
       <label className="field">Store name
         <input value={draft.storeName} minLength={2} maxLength={80} required disabled={saving}
           onChange={e => { setDraft(p => ({ ...p, storeName: e.target.value })); setNotice(''); }} />
@@ -57,13 +56,14 @@ export function SellerStoreDetails({ storeId, onSaved }: { storeId: number; onSa
         <textarea value={draft.description} minLength={10} maxLength={1000} rows={3} required disabled={saving}
           onChange={e => { setDraft(p => ({ ...p, description: e.target.value })); setNotice(''); }} />
       </label>
-      <div className="seller-store-settings__actions">
+      {error && <p className="err" role="alert">{error}</p>}
+      {notice && <p className="profile-store-card__notice" role="status">{notice}</p>}
+      <div className="profile-store-card__actions">
         <LegacyButton className="" type="submit" disabled={!changed || !valid || saving}>{saving ? 'Saving…' : 'Save store details'}</LegacyButton>
         {changed && <LegacyButton className="ghost" type="button" disabled={saving}
           onClick={() => setDraft({ storeName: saved.storeName, description: saved.description })}>Discard changes</LegacyButton>}
       </div>
     </form>}
-    {error && <p className="err" role="alert">{error}</p>}
-    {notice && <p className="seller-store-settings__notice" role="status">{notice}</p>}
+    {!saved && error && <p className="err" role="alert">{error}</p>}
   </section>;
 }

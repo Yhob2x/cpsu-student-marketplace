@@ -398,11 +398,12 @@ export function Admin() {
     </section>}
     {accountAdmin && activeSection === 'students' && <section aria-labelledby="student-management-heading">
       <h2 id="student-management-heading">Student accounts</h2>
+      <p className="muted">Use each student’s full name for their account. Students can’t edit their account name.</p>
       <p className="muted">Suspending a student signs them out and hides their public listings.</p>
       <form className="panel admin-student-filters" role="search" aria-label="Search student accounts" onSubmit={e => { e.preventDefault(); void searchStudents({ q: studentQuery, status: studentStatus, verification: studentVerification, campusId: studentCampusId }); }}>
         <Field className="">Name, email, or store<input type="search" value={studentQuery} onChange={e => setStudentQuery(e.target.value)} maxLength={80} placeholder="Search by name, email, or store" /></Field>
         <Field className="">Campus<select value={studentCampusId} onChange={e => setStudentCampusId(e.target.value)}><option value="">All campuses</option>{campuses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-        <Field className="">Account<select value={studentStatus} onChange={e => setStudentStatus(e.target.value)}><option value="">Any status</option><option value="active">Active</option><option value="suspended">Suspended</option></select></Field>
+        <Field className="">Account status<select value={studentStatus} onChange={e => setStudentStatus(e.target.value)}><option value="">Any status</option><option value="active">Active</option><option value="suspended">Suspended</option></select></Field>
         <Field className="">Verification<select value={studentVerification} onChange={e => setStudentVerification(e.target.value)}><option value="">Any status</option><option value="unverified">Unverified</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="rejected">Rejected</option><option value="suspended">Suspended</option></select></Field>
         <LegacyButton className="" disabled={studentsLoading} type="submit">Apply filters</LegacyButton>
       </form>
@@ -410,10 +411,9 @@ export function Admin() {
       {studentsLoading && <p role="status" className="muted">Loading student accounts…</p>}
       {!studentsLoading && students && !studentsError && <p className="muted" role="status">{studentTotal === 0 ? 'No matching students.' : `Showing ${(studentPage - 1) * 25 + 1}–${(studentPage - 1) * 25 + students.length} of ${studentTotal} students`}</p>}
       {!studentsError && students && students.length > 0 && <div className="admin-student-layout">
-        <div className="admin-student-list" aria-label="Student results">{students.map(student => <button key={student.id} type="button" className="admin-student-row" aria-pressed={selectedStudentId === student.id} onClick={() => { setSelectedStudentId(student.id); setReviewerCampusId(''); setReviewerReason(''); }}>
+        <div className="admin-student-list admin-student-results" aria-label="Student results">{students.map(student => <button key={student.id} type="button" className="admin-student-row" aria-pressed={selectedStudentId === student.id} onClick={() => { setSelectedStudentId(student.id); setReviewerCampusId(''); setReviewerReason(''); }}>
           <span className="admin-student-name"><span className="admin-avatar" data-initials={initialsOf(student.displayName)} aria-hidden="true" /><span className="admin-student-ident">{student.displayName}<small>{student.email}</small><small>{studentStoreLabel(student.storeNames)}</small></span></span>
           <span className="admin-student-campus">{student.affiliations.map((a: any) => a.campus.code).join(', ') || 'No campus'}</span>
-          <span className={'admin-pill' + (student.affiliations.some((a: any) => a.verificationStatus === 'verified') ? ' is-verified' : ' is-muted')}>{student.affiliations.some((a: any) => a.verificationStatus === 'verified') ? 'Verified' : 'Unverified'}</span>
           <span className={'status admin-pill' + (student.status === 'active' ? ' is-active' : ' is-danger')}>{student.status === 'active' ? 'Active' : 'Suspended'}</span>
         </button>)}</div>
         <Panel as="aside" className="admin-student-detail" aria-label="Selected student account">

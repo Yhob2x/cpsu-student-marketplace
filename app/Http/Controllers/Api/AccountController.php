@@ -16,6 +16,7 @@ use App\Support\ApiInput;
 use App\Support\ApiResponse;
 use App\Support\ListingAccess;
 use App\Support\ListingPresenter;
+use App\Support\Permissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -47,8 +48,13 @@ class AccountController extends Controller
 
     public function updateMe(Request $request): JsonResponse
     {
+        $user = $request->attributes->get('authUser');
+        if (! Permissions::isStaffAccount($user->roles)) {
+            throw new ApiError(403, 'account_name_read_only', 'Student account names are read-only.');
+        }
+
         $displayName = ApiInput::string(ApiInput::object($request), 'displayName', 2, 80, true);
-        User::query()->whereKey($request->attributes->get('authUser')->id)->update(['displayName' => $displayName]);
+        User::query()->whereKey($user->id)->update(['displayName' => $displayName]);
 
         return ApiResponse::json(['ok' => true]);
     }

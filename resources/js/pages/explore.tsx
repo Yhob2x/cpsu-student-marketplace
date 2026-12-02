@@ -48,6 +48,7 @@ export function Discover() {
   const categoryPreview = previewExploreOptions(availableCats, f.categoryId, 5);
   const priceError = explorePriceError(f.minPrice, f.maxPrice);
   const activeFilters = exploreAdvancedSummary(f, campuses, cats);
+  const filterCount = activeFilters.count + (f.type ? 1 : 0);
   // Invalid price links reveal the correction controls on small screens.
   useEffect(() => { if (priceError) setMobileFiltersOpen(true); }, [priceError]);
   const navigatePage = (page: number) => { const next = new URLSearchParams(sp); next.set('page', String(page)); setSp(next); };
@@ -133,9 +134,11 @@ export function Discover() {
       <h1>Explore listings</h1>
       <button type="button" className="explore-mobile-filter-toggle"
         aria-controls="explore-filter-sidebar" aria-expanded={mobileFiltersOpen}
+        aria-label={filterCount ? `Filters, ${filterCount} active` : undefined}
         onClick={() => setMobileFiltersOpen(open => !open)}>
-        <Icon name="sliders-horizontal" size={18} />
-        Filters{activeFilters.count + (f.type ? 1 : 0) > 0 ? ` (${activeFilters.count + (f.type ? 1 : 0)})` : ''}
+        <Icon name="sliders" size={16} />
+        Filters
+        {filterCount > 0 && <span className="explore-mobile-filter-count" aria-hidden="true">{filterCount}</span>}
       </button>
     </div>
     <ExploreSearch />
@@ -236,8 +239,8 @@ export function Discover() {
       <p className="muted explore-results-count" role="status" aria-live="polite">
         {priceError ? 'Check the price range' : isRefreshing ? (items === null ? 'Searching…' : 'Updating listings…') : error ? 'Could not load listings' : total === null ? 'Searching…' : total === 0 ? 'No listings match' : `${total} listing${total === 1 ? '' : 's'}`}
       </p>
+      <span className="explore-sort-label" aria-hidden="true">Sort by</span>
       <div className="explore-sort-control" role="group" aria-label="Sort listings by">
-        <span className="explore-sort-label" aria-hidden="true">Sort by</span>
         <div className="explore-sort-options">
           {([
             ['newest', 'Newest'],

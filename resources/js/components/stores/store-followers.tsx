@@ -61,23 +61,26 @@ export function StoreFollowersView({ activeTab, data, counts, loading, error, on
     switchTab(next);
     tabRefs.current[next]?.focus();
   };
+  const facts = [
+    { tab: 'followers', label: 'Followers', description: 'followers' },
+    { tab: 'following', label: 'Following', description: 'followed stores' },
+  ] as const;
+
   return <>
-    <div className="storefront-follow-fact">
-      <span>Followers</span>
-      <button type="button" className="storefront-follow-count" aria-haspopup="dialog"
-        aria-label={counts ? `View ${counts.followers} followers` : 'View followers'}
-        onClick={event => openList('followers', event.currentTarget)}>
-        {counts ? counts.followers.toLocaleString('en-PH') : '—'}
-      </button>
-    </div>
-    <div className="storefront-follow-fact">
-      <span>Following</span>
-      <button type="button" className="storefront-follow-count" aria-haspopup="dialog"
-        aria-label={counts ? `View ${counts.following} followed stores` : 'View followed stores'}
-        onClick={event => openList('following', event.currentTarget)}>
-        {counts ? counts.following.toLocaleString('en-PH') : '—'}
-      </button>
-    </div>
+    {facts.map(({ tab, label, description }) => {
+      const count = counts?.[tab].toLocaleString('en-PH');
+      const accessibleLabel = publicView
+        ? count ? `View ${count} ${description}` : `View ${description}`
+        : count ? `${label} ${count}` : label;
+      return <div key={tab} className="storefront-follow-fact">
+        {publicView && <span>{label}</span>}
+        <button type="button" className="storefront-follow-count" aria-haspopup="dialog"
+          aria-label={accessibleLabel}
+          onClick={event => openList(tab, event.currentTarget)}>
+          {publicView ? count ?? '—' : <><span>{label}</span><strong>{count ?? '—'}</strong></>}
+        </button>
+      </div>;
+    })}
     <dialog ref={dialogRef} className="store-follow-dialog" aria-labelledby="store-follow-dialog-title"
       onClose={() => { setListOpen(false); onOpenChange?.(false); onPage(1); openerRef.current?.focus(); }}>
       <div className="store-follow-dialog-shell">

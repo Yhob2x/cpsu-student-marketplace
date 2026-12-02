@@ -24,7 +24,7 @@ export function ExploreSearch() {
       <Icon name="search" size={20} />
       <span className="sr-only">Search listings</span>
       <input type="search" value={value} maxLength={80} onChange={event => setValue(event.target.value)}
-        placeholder="Search products, services, or skills" enterKeyHint="search" />
+        placeholder="Search listings" enterKeyHint="search" />
     </label>
     <button type="submit" className="btn explore-search__submit">Search</button>
   </form>;

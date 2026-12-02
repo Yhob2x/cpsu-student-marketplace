@@ -1,4 +1,4 @@
-import { ArrowRight, Check, CheckCircle2, Clock3, MessageCircle, RefreshCw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Clock3, History, MessageCircle, RefreshCw, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
@@ -23,13 +23,13 @@ type Detail = TransactionRow & { history: Event[]; handoff: MeetupHandoff | null
 
 const eventName: Record<string, string> = {
   requested: 'Request sent', accepted: 'Request accepted', rejected: 'Request declined',
-  negotiating: 'Arrangement discussion started', meetup_confirmed: 'Meetup confirmed',
+  negotiating: 'Meetup planning started', meetup_confirmed: 'Meetup confirmed',
   meetup_location_shared: 'Meetup location shared',
-  meetup_location_revised: 'Meetup location changed — confirmations reset',
-  completion_confirmed: 'Completion confirmed', cancelled: 'Transaction cancelled',
+  meetup_location_revised: 'Meetup changed and needs confirmation again',
+  completion_confirmed: 'Exchange confirmed', cancelled: 'Transaction cancelled',
 };
 
-const steps = ['Requested', 'Accepted', 'Meetup agreed', 'Completed'];
+const steps = ['Request sent', 'Accepted', 'Meetup agreed', 'Completed'];
 
 export function TransactionDetail() {
   const { id } = useParams();
@@ -44,6 +44,8 @@ export function TransactionDetail() {
   const [refreshingStatus, setRefreshingStatus] = useState(false);
   const [refreshNotice, setRefreshNotice] = useState('');
   const requestVersion = useRef(0);
+  const closeToggle = useRef<HTMLButtonElement>(null);
+  const reasonField = useRef<HTMLTextAreaElement>(null);
 
   const reload = useCallback(async () => {
     const version = ++requestVersion.current;
@@ -66,6 +68,7 @@ export function TransactionDetail() {
   }, [reload]);
   useForegroundRefresh(() => reload(), 5_000,
     Boolean(me && data && !refreshingStatus && data.status !== 'completed' && data.status !== 'cancelled'));
+  useEffect(() => { if (closing) reasonField.current?.focus(); }, [closing]);
 
   const refreshStatus = async () => {
     if (refreshingStatus || busy) return;
@@ -104,15 +107,15 @@ export function TransactionDetail() {
           : suffix === 'decision' && (body as { action?: string }).action === 'accept'
             ? 'The buyer has been notified. You can now arrange the meetup.'
             : updated.status === 'cancelled'
-              ? 'This request is now closed. The other student has been notified.'
-              : 'The updated status is visible to both students.';
+              ? 'The other student has been notified.'
+              : 'Use chat to agree on a time and place.';
       const accepted = suffix === 'decision' && (body as { action?: string }).action === 'accept';
       const title = updated.status === 'completed' ? 'Transaction completed'
         : updated.status === 'cancelled' ? 'Request closed'
           : accepted ? 'Request accepted'
             : suffix === 'confirm-meetup' ? 'Meetup confirmed'
               : suffix === 'confirm-completion' ? 'Confirmation saved'
-                : 'Discussion started';
+                : 'Meetup planning started';
       showActionFeedback({
         kind: 'success', title, message,
         presentation: updated.status === 'completed' || updated.status === 'cancelled' || accepted ? 'center' : 'toast',
@@ -143,155 +146,169 @@ export function TransactionDetail() {
   const canComplete = data.status === 'for_meetup';
   const closeLabel = data.status === 'pending' && seller ? 'Decline request'
     : data.status === 'pending' && buyer ? 'Withdraw request' : 'Cancel transaction';
-  const nextTitle = data.status === 'pending' && seller ? 'Review this request'
-    : data.status === 'pending' ? 'Waiting for a response'
-      : canMeetup ? 'Arrange your meetup' : canComplete ? 'Confirm the exchange' : 'Next step';
+  const service = data.listing.type === 'service';
+  const phase = transactionPhase(data.status);
+  const waitingForStudent = canMeetup ? myMeetupConfirmed : canComplete && myCompletionConfirmed;
+  const nextTitle = data.status === 'pending' ? (seller ? 'Review the request' : 'Waiting for the seller')
+    : waitingForStudent ? 'Waiting for the other student'
+      : canMeetup ? 'Plan your meetup' : 'Confirm the exchange';
+  const chatLabel = buyer ? 'Chat with seller' : 'Chat with buyer';
+  const confirmations = [
+    { label: 'You', confirmed: canMeetup ? myMeetupConfirmed : myCompletionConfirmed },
+    { label: buyer ? 'Seller' : 'Buyer', confirmed: canMeetup ? otherMeetupConfirmed : otherCompletionConfirmed },
+  ];
+  const closeReason = data.status === 'cancelled' ? [...data.history].reverse().find(event => event.toStatus === 'cancelled')?.reason : null;
 
   return <article className="stack transaction-page transaction-detail-page" aria-labelledby="transaction-heading">
-    <Link className="listing-back" to="/transactions">← My transactions</Link>
+    <Link className="transaction-browse-link" to="/transactions"><ArrowLeft size={17} aria-hidden="true" /> My transactions</Link>
     <header className="transaction-detail-head">
       <div className="transaction-head-main">
-        <span className="transaction-eyebrow">{buyer ? 'Buying' : seller ? 'Selling' : 'Transaction'} · #{data.id}</span>
+        <span className="transaction-eyebrow">{buyer ? 'Buying' : seller ? 'Selling' : 'Transaction'} · {service ? 'Service' : 'Product'} · #{data.id}</span>
         <h1 id="transaction-heading">{data.listing.title}</h1>
-        <p className="muted">{data.listing.type === 'service' ? 'Service' : 'Product'} · Price when requested</p>
       </div>
       <div className="transaction-price-summary">
-        <strong>{peso(data.price)}</strong><StatusPill status={data.status} />
+        <div><span>Price at request</span><strong>{peso(data.price)}</strong></div>
+        <StatusPill status={data.status} />
       </div>
     </header>
 
-    <Panel as="section" className="transaction-progress-card" aria-label="Transaction progress">
-      <div className="transaction-section-heading">
-        <h2>Progress</h2><span className="transaction-small-label">Updated by students</span>
-      </div>
-      {data.status === 'cancelled'
-        ? <p className="transaction-closed"><X size={18} aria-hidden="true" /> This request is closed. No further action is needed.</p>
-        : <ol className="transaction-progress">
-          {steps.map((step, index) => {
-            const phase = transactionPhase(data.status);
-            const complete = index < phase || data.status === 'completed';
-            return <li key={step} className={complete ? 'is-done' : index === phase ? 'is-current' : 'is-future'}
-              aria-current={index === phase && data.status !== 'completed' ? 'step' : undefined}>
-              <span className="transaction-step-mark">{complete ? <Check size={16} aria-hidden="true" /> : index + 1}</span>
-              <span>{step}</span>
-            </li>;
-          })}
-        </ol>}
-      <p className="transaction-disclosure">Statuses are reported by students, not verified payment or delivery records.</p>
-    </Panel>
-
-    {!terminal && <Panel as="section" className="transaction-next-card" aria-label="Your next action" aria-busy={busy}>
-      <div className="transaction-section-heading">
-        <div><span className="transaction-eyebrow">Your next step</span><h2>{nextTitle}</h2></div>
-        <Clock3 size={23} aria-hidden="true" className="transaction-next-icon" />
-      </div>
-      {data.status === 'pending' && buyer && <p>The seller needs to accept your request before you agree on a meetup. You can message them in the meantime.</p>}
-      {data.status === 'pending' && seller && <>
-        <p>Check the listing and discuss any questions before accepting. Accepting a physical product request reserves the item for this buyer.</p>
-        <LegacyButton type="button" className="transaction-main-cta" disabled={busy}
-          onClick={() => void act('decision', { action: 'accept' })}>{busy ? 'Updating…' : 'Accept request'}</LegacyButton>
-      </>}
-      {data.status === 'accepted' && <div className="transaction-soft-actions">
-        <p>Agree on the time and place in chat. You can share a meetup pin below, then each student confirms the arrangement.</p>
-        <button className="transaction-inline-action" type="button" disabled={busy}
-          onClick={() => void act('negotiating')}>Mark as discussing details</button>
-      </div>}
-      {data.status === 'negotiating' && <p>Once you agree on the meetup details, each student must confirm. A shared map pin is optional.</p>}
-      {canMeetup && <>
-        <div className="transaction-confirm-grid" role="status" aria-label="Meetup confirmations">
-          <span className={myMeetupConfirmed ? 'is-confirmed' : ''}>{myMeetupConfirmed ? <CheckCircle2 size={18} /> : <Clock3 size={18} />} You: {myMeetupConfirmed ? 'Confirmed' : 'Not yet'}</span>
-          <span className={otherMeetupConfirmed ? 'is-confirmed' : ''}>{otherMeetupConfirmed ? <CheckCircle2 size={18} /> : <Clock3 size={18} />} Other student: {otherMeetupConfirmed ? 'Confirmed' : 'Not yet'}</span>
-        </div>
-        {myMeetupConfirmed ? <p className="transaction-wait-note">Your confirmation is saved. Waiting for the other student.</p>
-          : <LegacyButton type="button" className="transaction-main-cta" disabled={busy}
-            onClick={() => void act('confirm-meetup')}>{busy ? 'Updating…' : 'Confirm meetup arrangement'}</LegacyButton>}
-      </>}
-      {canComplete && <>
-        <p>{buyer
-          ? 'Confirm only after you receive the item or the service is finished and your arrangements are settled.'
-          : 'Confirm only after you hand over the item or finish the service and your arrangements are settled.'}
-          {' '}Both students must confirm to close the transaction.</p>
-        <div className="transaction-confirm-grid" role="status" aria-label="Completion confirmations">
-          <span className={myCompletionConfirmed ? 'is-confirmed' : ''}>{myCompletionConfirmed ? <CheckCircle2 size={18} /> : <Clock3 size={18} />} You: {myCompletionConfirmed ? 'Confirmed' : 'Not yet'}</span>
-          <span className={otherCompletionConfirmed ? 'is-confirmed' : ''}>{otherCompletionConfirmed ? <CheckCircle2 size={18} /> : <Clock3 size={18} />} Other student: {otherCompletionConfirmed ? 'Confirmed' : 'Not yet'}</span>
-        </div>
-        {myCompletionConfirmed ? <p className="transaction-wait-note">Your confirmation is saved. Waiting for the other student.</p>
-          : <LegacyButton type="button" className="transaction-main-cta" disabled={busy}
-            onClick={() => void act('confirm-completion')}>{busy ? 'Updating…' : 'Confirm my part is complete'}</LegacyButton>}
-      </>}
-      <div className="transaction-next-links">
-        <Link to={'/inquiries/' + data.inquiryThreadId} className="transaction-text-link"><MessageCircle size={18} aria-hidden="true" /> Chat with student</Link>
-      </div>
-      <div className="transaction-close">
-        {!closing
-          ? <button type="button" className="transaction-close-toggle" disabled={busy} aria-expanded={false}
-              onClick={() => { setClosing(true); setActionError(''); }}>{closeLabel}</button>
-          : <div className="transaction-close-form">
-            <h3>{closeLabel}</h3>
-            <p>This closes the request and notifies the other student. It cannot be undone.</p>
-            <Field className="" htmlFor="transaction-cancellation-reason">
-              <span>Reason (10–500 characters)</span>
-              <textarea id="transaction-cancellation-reason" value={reason} maxLength={500} minLength={10}
-                placeholder="Briefly explain why you cannot proceed" onChange={e => setReason(e.target.value)} />
-            </Field>
-            <div className="transaction-close-actions">
-              <LegacyButton type="button" className="danger" disabled={busy || reason.trim().length < 10}
-                onClick={() => void act(data.status === 'pending' && seller ? 'decision' : 'cancel',
-                  data.status === 'pending' && seller ? { action: 'reject', reason: reason.trim() } : { reason: reason.trim() })}>
-                {busy ? 'Closing…' : 'Confirm ' + closeLabel.toLowerCase()}</LegacyButton>
-              <LegacyButton type="button" className="ghost" disabled={busy}
-                onClick={() => { setClosing(false); setReason(''); setActionError(''); }}>Keep transaction</LegacyButton>
-            </div>
+    <div className="transaction-detail-layout">
+      <div className="transaction-detail-column">
+        {!terminal && <Panel as="section" className="transaction-next-card" aria-labelledby="transaction-next-title" aria-busy={busy}>
+          <h2 id="transaction-next-title">{nextTitle}</h2>
+          {data.status === 'pending' && buyer && <p>You can chat with the seller while they review your request.</p>}
+          {data.status === 'pending' && seller && <p>{service
+            ? 'Accept if you’re available to do the service. You can ask the buyer questions in chat.'
+            : 'Accepting reserves one item for this buyer. You can ask them questions in chat first.'}</p>}
+          {canMeetup && <p>{myMeetupConfirmed
+            ? 'You’ve confirmed the meetup.'
+            : 'Agree on a time and place in chat, then confirm here. You can share a map pin below.'}</p>}
+          {canComplete && <p>{myCompletionConfirmed
+            ? 'You’ve confirmed that the exchange is done.'
+            : service ? 'Confirm when the service is finished and you’ve settled payment, if any.'
+              : buyer ? 'Confirm after you’ve received the item and settled payment, if any.'
+                : 'Confirm after you’ve handed over the item and settled payment, if any.'}</p>}
+          {(canMeetup || canComplete) && <div className="transaction-confirm-grid" role="status" aria-label={canMeetup ? 'Meetup confirmations' : 'Exchange confirmations'}>
+            {confirmations.map(({ label, confirmed }) => (
+              <span key={label} className={confirmed ? 'is-confirmed' : ''}>
+                {confirmed ? <CheckCircle2 size={17} aria-hidden="true" /> : <Clock3 size={17} aria-hidden="true" />}
+                {label}: {confirmed ? 'Confirmed' : 'Waiting'}
+              </span>
+            ))}
           </div>}
-      </div>
-      {actionError && <p role="alert" className="err">{actionError}</p>}
-    </Panel>}
+          <div className="transaction-next-links">
+            {data.status === 'pending' && seller && <LegacyButton type="button" className="transaction-main-cta" disabled={busy}
+              onClick={() => void act('decision', { action: 'accept' })}>{busy ? 'Saving…' : 'Accept request'}</LegacyButton>}
+            {canMeetup && !myMeetupConfirmed && <LegacyButton type="button" className="transaction-main-cta" disabled={busy}
+              onClick={() => void act('confirm-meetup')}>{busy ? 'Saving…' : 'Confirm meetup'}</LegacyButton>}
+            {canComplete && !myCompletionConfirmed && <LegacyButton type="button" className="transaction-main-cta" disabled={busy}
+              onClick={() => void act('confirm-completion')}>{busy ? 'Saving…' : 'Confirm exchange'}</LegacyButton>}
+            <Link to={'/inquiries/' + data.inquiryThreadId} className="btn ghost transaction-chat-link"><MessageCircle size={17} aria-hidden="true" /> {chatLabel}</Link>
+          </div>
+          <div className="transaction-close">
+            <button ref={closeToggle} type="button" className="transaction-disclosure-trigger transaction-close-toggle" disabled={busy} aria-expanded={closing}
+              aria-controls="transaction-close-form"
+              onClick={() => { setClosing(!closing); setActionError(''); }}>
+              <span>{closeLabel}</span>
+              <ChevronDown className="transaction-disclosure-chevron" size={18} aria-hidden="true" />
+            </button>
+            <div id="transaction-close-form" hidden={!closing}>
+              {closing && <form className="transaction-close-form" onSubmit={event => {
+                event.preventDefault();
+                if (reason.trim().length < 10) return;
+                const note = reason.trim();
+                if (data.status === 'pending' && seller) void act('decision', { action: 'reject', reason: note });
+                else void act('cancel', { reason: note });
+              }}>
+                <p>The other student will be notified. Once closed, this request can’t be reopened.</p>
+                <Field className="" htmlFor="transaction-cancellation-reason">
+                  <span>Reason</span>
+                  <textarea ref={reasonField} id="transaction-cancellation-reason" value={reason} maxLength={500} minLength={10} required
+                    aria-describedby="transaction-reason-help" onChange={event => setReason(event.target.value)} />
+                </Field>
+                <p id="transaction-reason-help">Use 10 to 500 characters.</p>
+                <div className="transaction-close-actions">
+                  <LegacyButton type="button" className="ghost" disabled={busy}
+                    onClick={() => { setClosing(false); setReason(''); setActionError(''); closeToggle.current?.focus(); }}>Go back</LegacyButton>
+                  <LegacyButton type="submit" className="danger" disabled={busy || reason.trim().length < 10}>
+                    {busy ? 'Closing…' : closeLabel}</LegacyButton>
+                </div>
+              </form>}
+            </div>
+          </div>
+          {actionError && <p role="alert" className="err">{actionError}</p>}
+        </Panel>}
 
-    {data.status !== 'pending' && (!terminal || data.handoff) && <MeetupLocationCard key={data.id}
-      transactionId={data.id} handoff={data.handoff}
-      campusName={preferredCampusName(me?.affiliations)}
-      editable={(canMeetup || data.status === 'for_meetup') && !myCompletionConfirmed && !otherCompletionConfirmed}
-      requiresReconfirmation={data.status === 'for_meetup' || myMeetupConfirmed || otherMeetupConfirmed}
-      unavailableReason={terminal ? 'This transaction is closed. The meetup pin is read-only.'
-        : 'Meetup location cannot be changed after completion starts.'}
-      onSaved={reload} />}
+        {terminal && <Panel as="section" className="transaction-result" aria-labelledby="transaction-result-heading">
+          {data.status === 'completed'
+            ? <><CheckCircle2 size={24} aria-hidden="true" /><div><h2 id="transaction-result-heading">Exchange complete</h2>
+              <p>Both students confirmed the exchange.</p></div></>
+            : <><X size={24} aria-hidden="true" /><div><h2 id="transaction-result-heading">Transaction closed</h2>
+              {closeReason ? <p>Reason: {closeReason}</p> : <p>See the activity log for past updates.</p>}</div></>}
+        </Panel>}
+        {data.status !== 'pending' && (!terminal || data.handoff) && <MeetupLocationCard key={data.id}
+          transactionId={data.id} handoff={data.handoff}
+          campusName={preferredCampusName(me?.affiliations)}
+          editable={(canMeetup || data.status === 'for_meetup') && !myCompletionConfirmed && !otherCompletionConfirmed}
+          requiresReconfirmation={data.status === 'for_meetup' || myMeetupConfirmed || otherMeetupConfirmed}
+          unavailableReason={terminal ? undefined : 'The meeting spot stays fixed once someone confirms the exchange.'}
+          onSaved={reload} />}
 
-    {terminal && <Panel as="section" className="transaction-result" role="status">
-      {data.status === 'completed'
-        ? <><CheckCircle2 size={24} aria-hidden="true" /><div><h2>Both students confirmed completion</h2>
-          <p>This is a mutual self-report, not independent verification of the exchange.</p></div></>
-        : <><X size={24} aria-hidden="true" /><div><h2>Transaction closed</h2>
-          <p>Neither student can make further changes. You can still view the activity history.</p></div></>}
-    </Panel>}
-    {buyer && data.status === 'completed' && <TransactionStoreReview transactionId={data.id} />}
-    <Panel as="section" className="transaction-tools" aria-label="Transaction options">
-      <div className="transaction-section-heading"><h2>Other options</h2></div>
-      <p>Arrange payment and handoff directly with the other student. CPSU Market does not handle money.</p>
-      <div className="transaction-tool-links">
-        {terminal && <Link to={'/inquiries/' + data.inquiryThreadId} className="transaction-text-link"><MessageCircle size={17} aria-hidden="true" /> Chat</Link>}
-        <Link to={'/listings/' + data.listingId} className="transaction-text-link">View listing <ArrowRight size={16} aria-hidden="true" /></Link>
-        <button type="button" className="transaction-refresh" disabled={busy || refreshingStatus}
-          aria-label={refreshingStatus ? 'Checking for transaction updates' : 'Check for transaction updates'}
-          onClick={() => void refreshStatus()}>
-          <RefreshCw size={17} className={refreshingStatus ? 'transaction-refresh-spin' : ''} aria-hidden="true" />
-          {refreshingStatus ? 'Checking…' : 'Check for updates'}
-        </button>
+        {buyer && data.status === 'completed' && <TransactionStoreReview transactionId={data.id} />}
       </div>
-      {refreshNotice && !error && <p className="transaction-refresh-note" role="status">
-        <Check size={15} aria-hidden="true" /> {refreshNotice}
-      </p>}
-      {error && <p className="err" role="alert">Could not check for updates: {error}</p>}
-    </Panel>
-    <details className="panel transaction-history" >
-      <summary>Activity history <span>{data.history.length} updates</span></summary>
-      <ol>
-        {data.history.map(event => <li key={event.id}>
-          <strong>{eventName[event.event] ?? event.event}</strong>
-          <span className="muted"> · {event.actorUserId === me?.id ? 'You' : 'Other student'}</span>
-          <time dateTime={event.createdAt}>{stamp(event.createdAt)} · {statusLabels[event.toStatus]}</time>
-          {event.reason && <p>Reason: {event.reason}</p>}
-        </li>)}
-      </ol>
-    </details>
+      <div className="transaction-detail-column">
+        {data.status !== 'cancelled' && <Panel as="section" className="transaction-progress-card" aria-labelledby="transaction-progress-heading">
+          <h2 id="transaction-progress-heading">Progress</h2>
+          <ol className="transaction-progress">
+            {steps.map((step, index) => {
+              const complete = index < phase || data.status === 'completed';
+              return <li key={step} className={complete ? 'is-done' : index === phase ? 'is-current' : 'is-future'}
+                aria-current={index === phase && data.status !== 'completed' ? 'step' : undefined}>
+                <span className="transaction-step-mark" aria-hidden="true">{complete ? <Check size={16} /> : index + 1}</span>
+                <span>{step}</span>
+              </li>;
+            })}
+          </ol>
+        </Panel>}
+        <Panel as="section" className="transaction-tools" aria-labelledby="transaction-tools-heading">
+          <h2 id="transaction-tools-heading">Transaction details</h2>
+          <p>You and the other student arrange payment directly. CPSU Market records what you confirm here.</p>
+          <div className="transaction-tool-links">
+            {terminal && <Link to={'/inquiries/' + data.inquiryThreadId} className="transaction-text-link"><MessageCircle size={17} aria-hidden="true" /> {chatLabel}</Link>}
+            <Link to={'/listings/' + data.listingId} className="transaction-text-link">View listing <ArrowRight size={16} aria-hidden="true" /></Link>
+            {data.status === 'accepted' && <button className="transaction-inline-action" type="button" disabled={busy}
+              onClick={() => void act('negotiating')}>Mark as planning meetup</button>}
+            <button type="button" className="transaction-refresh" disabled={busy || refreshingStatus}
+              onClick={() => void refreshStatus()}>
+              <RefreshCw size={17} className={refreshingStatus ? 'transaction-refresh-spin' : ''} aria-hidden="true" />
+              {refreshingStatus ? 'Checking…' : 'Check for updates'}
+            </button>
+          </div>
+          {refreshNotice && !error && <p className="transaction-refresh-note" role="status">
+            <Check size={15} aria-hidden="true" /> {refreshNotice}
+          </p>}
+          {error && <p className="err" role="alert">Could not check for updates: {error}</p>}
+        </Panel>
+        <details className="panel transaction-history">
+          <summary className="transaction-disclosure-trigger">
+            <span className="transaction-history-label"><History size={18} aria-hidden="true" /> Activity log</span>
+            <span className="transaction-history-count">{data.history.length} {data.history.length === 1 ? 'update' : 'updates'}</span>
+            <ChevronDown className="transaction-disclosure-chevron" size={18} aria-hidden="true" />
+          </summary>
+          <div className="transaction-history-body">
+            {data.history.length > 0 ? <ol role="list">
+              {data.history.map(event => <li key={event.id}>
+                <div className="transaction-event-heading">
+                  <strong>{eventName[event.event] ?? event.event}</strong>
+                  <span>{event.actorUserId === me?.id ? 'You' : 'Other student'}</span>
+                </div>
+                <time dateTime={event.createdAt}>{stamp(event.createdAt)} · {statusLabels[event.toStatus]}</time>
+                {event.reason && <p>Reason: {event.reason}</p>}
+              </li>)}
+            </ol> : <p>No updates yet.</p>}
+          </div>
+        </details>
+      </div>
+    </div>
   </article>;
 }

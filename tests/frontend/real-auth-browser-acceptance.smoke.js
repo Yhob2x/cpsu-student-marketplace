@@ -66,8 +66,8 @@ async page => {
 
   await loginAs('seller@stage1.invalid');
   await page.goto(site+'/dashboard');
-  await page.getByRole('button',{name:'View 1 followers'}).waitFor();
-  await page.getByRole('button',{name:'View 1 followers'}).click();
+  await page.getByRole('button',{name:'Followers 1'}).waitFor();
+  await page.getByRole('button',{name:'Followers 1'}).click();
   await page.getByRole('dialog',{name:'Store connections'}).getByText('Test buyer').waitFor();
   await page.getByRole('button',{name:'Close connections'}).click();
   results.push('Seller real login views new follower privately in My Store');

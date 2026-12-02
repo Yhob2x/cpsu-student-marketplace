@@ -397,8 +397,22 @@ header.top .site-masthead .brand-short { font: 700 19px/1.2 var(--font-body); co
 }
 
 /* Explore keyword search */
-.explore-search { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ui-space-2); margin: var(--ui-space-3) 0 var(--ui-space-4); }
-.explore-search__submit { min-height: 52px; padding: 0 var(--ui-space-5); border-radius: 14px; background: var(--forest); color: var(--on-forest); font-weight: 700; }
+.explore-search { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ui-space-2); margin: 0 0 var(--ui-space-4); }
+.explore-search .home-search__field {
+  min-height: 48px;
+  padding-inline: var(--ui-space-3);
+  border-radius: var(--ui-radius-md);
+}
+.explore-search .home-search__field:not(:focus-within) { box-shadow: none; }
+.explore-search .home-search__field input { height: 46px; }
+.explore-search__submit {
+  min-height: 48px;
+  padding: 0 clamp(.75rem, 3vw, 1.5rem);
+  border-radius: var(--ui-radius-md);
+  background: var(--forest);
+  color: var(--on-forest);
+  font-weight: 700;
+}
 
 a.btn, a.btn:hover { text-decoration: none; }
 
@@ -406,4 +420,35 @@ a.btn, a.btn:hover { text-decoration: none; }
 @media (max-width: 860px) {
   .floating-chat { bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
   .floating-chat-panel { bottom: calc(120px + env(safe-area-inset-bottom, 0px)); }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --phone-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --phone-tabbar-control-height: 52px;
+    --phone-tabbar-top-padding: 4px;
+    --phone-tabbar-gap: max(8px, calc(var(--phone-safe-bottom) - 10px));
+    --phone-tabbar-bottom-padding: max(4px, calc(var(--phone-safe-bottom) - var(--phone-tabbar-gap)));
+    --phone-tabbar-height: calc(2px + var(--phone-tabbar-top-padding) + var(--phone-tabbar-control-height) + var(--phone-tabbar-bottom-padding));
+    --phone-tabbar-clearance: calc(var(--phone-tabbar-gap) + var(--phone-tabbar-height) + 12px);
+    --phone-chat-panel-offset: calc(var(--phone-tabbar-clearance) + 64px);
+    scroll-padding-bottom: var(--phone-tabbar-clearance);
+  }
+  .tabbar.site-tabbar {
+    bottom: var(--phone-tabbar-gap);
+    gap: 2px;
+    padding: var(--phone-tabbar-top-padding) 4px var(--phone-tabbar-bottom-padding);
+  }
+  .tabbar.site-tabbar a {
+    grid-template-rows: 26px auto;
+    min-height: var(--phone-tabbar-control-height);
+    padding-block: 4px;
+  }
+  .tabbar.site-tabbar .site-tabbar__sell-button { width: 34px; height: 26px; }
+  main { padding-bottom: var(--phone-tabbar-clearance); }
+  .floating-chat { bottom: var(--phone-tabbar-clearance); }
+  .floating-chat-panel:not([data-keyboard-open="true"]) {
+    bottom: var(--phone-chat-panel-offset);
+    height: min(520px, calc(100dvh - var(--phone-chat-panel-offset) - 12px));
+  }
 }

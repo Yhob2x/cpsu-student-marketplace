@@ -6,6 +6,38 @@ const photoBytes = Buffer.from(
   'base64',
 );
 
+test('Explore sort buttons stay equal and the active sort follows the URL', async ({ page }) => {
+  await mockMarketplace(page);
+  await page.goto('/explore?type=physical_product');
+  const sort = page.getByRole('group', { name: 'Sort listings by' });
+  const buttons = sort.getByRole('button');
+  await expect(buttons).toHaveCount(3);
+  await expect(buttons.first()).toHaveAttribute('aria-pressed', 'true');
+
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    if (width < 760) await expect(page.getByRole('button', { name: 'Filters, 1 active' })).toBeVisible();
+    const sizes = await buttons.evaluateAll(elements => elements.map(element => {
+      const box = element.getBoundingClientRect();
+      return { width: box.width, height: box.height, top: box.top };
+    }));
+    for (const size of sizes) {
+      expect(Math.abs(size.width - sizes[0].width)).toBeLessThan(1);
+      expect(size.height).toBeGreaterThanOrEqual(44);
+      expect(size.top).toBe(sizes[0].top);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+
+  const highest = sort.getByRole('button', { name: 'Highest price' });
+  await highest.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/sort=price_desc/);
+  await expect(page).toHaveURL(/type=physical_product/);
+  await expect(highest).toHaveAttribute('aria-pressed', 'true');
+  await expect(highest).toBeFocused();
+});
+
 test('Explore keeps an existing listing photo mounted when sorting refreshes results', async ({ page }) => {
   await mockMarketplace(page);
   let photoRequests = 0;

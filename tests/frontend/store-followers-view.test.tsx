@@ -26,8 +26,8 @@ const render = (activeTab: 'followers' | 'following', data: StoreFollowPage | nu
 describe('owner-only follow list presentation', () => {
   test('both counts open the same dialog with accessible Followers and Following tabs', () => {
     const html = render('followers', followers);
-    expect(html).toContain('View 8 followers');
-    expect(html).toContain('View 3 followed stores');
+    expect(html).toContain('aria-label="Followers 8"');
+    expect(html).toContain('aria-label="Following 3"');
     expect(html).toContain('aria-haspopup="dialog"');
     expect(html).toContain('role="tablist"');
     expect(html).toContain('aria-selected="true"');

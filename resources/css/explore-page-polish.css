@@ -574,35 +574,35 @@
 @media (hover: hover) and (pointer: fine) {
   .explore-advanced-toggle:hover { border-color: var(--forest); background: var(--surface-soft); }
 }
-/* Sorting stays one tap per selection but reads as a quiet text control,
-   rather than a second large row of filled buttons. */
 .explore-control-header .explore-results-toolbar .explore-sort-options {
-  display: flex;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: stretch;
-  border: none;
-  border-radius: 0;
-  padding: 0;
-  gap: 8px;
-  background: transparent;
+  width: 100%;
+  border: 1px solid var(--surface-stroke);
+  border-radius: var(--ui-radius-md);
+  padding: 3px;
+  gap: 3px;
+  background: var(--surface-soft);
 }
 .explore-control-header .explore-results-toolbar .explore-sort-options button {
+  min-width: 0;
   min-height: 44px;
-  padding: 8px var(--ui-space-2);
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
+  padding: 6px var(--ui-space-1);
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-sm);
   background: transparent;
-  box-shadow: none;
   color: var(--ink-soft);
-  font-weight: 600;
-  white-space: nowrap;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: normal;
 }
 .explore-control-header .explore-results-toolbar .explore-sort-options button[aria-pressed="true"] {
   color: var(--forest);
-  background: transparent;
-  border-bottom-color: var(--forest);
-  font-weight: 750;
+  background: var(--paper);
+  border-color: color-mix(in srgb, var(--forest) 28%, var(--line));
+  box-shadow: 0 1px 2px var(--shadow-card);
+  font-weight: 700;
 }
 .explore-control-header .results.explore-results-toolbar {
   margin-top: 8px;
@@ -623,23 +623,8 @@
     margin: 0;
   }
   .explore-advanced-toggle { padding-inline: var(--ui-space-3); }
-  .explore-control-header .explore-results-toolbar .explore-sort-control {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-start;
-    gap: var(--ui-space-1) var(--ui-space-2);
-    margin-left: 0;
-  }
-  .explore-control-header .explore-results-toolbar .explore-sort-options {
-    flex: 1 1 auto;
-    justify-content: space-between;
-    gap: var(--ui-space-1);
-    width: auto;
-  }
   .explore-control-header .explore-results-toolbar .explore-sort-options button {
     font-size: var(--ui-type-xs);
-    padding-inline: var(--ui-space-1);
   }
 }
 @media (max-width: 359px) {

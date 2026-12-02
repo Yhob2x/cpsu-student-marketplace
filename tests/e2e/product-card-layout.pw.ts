@@ -194,9 +194,13 @@ for (const path of ['/', '/explore']) {
       const view = await views.boundingBox();
       const bounds = await card.boundingBox();
       expect(campusName!.width).toBeGreaterThan(0);
-      expect(campus!.x + campus!.width).toBeLessThanOrEqual(like!.x);
-      expect(campus!.y).toBeGreaterThanOrEqual(like!.y);
-      expect(campus!.y + campus!.height).toBeLessThanOrEqual(like!.y + like!.height);
+      if (path === '/explore') {
+        expect(campus!.y + campus!.height).toBeLessThanOrEqual(like!.y);
+      } else {
+        expect(campus!.x + campus!.width).toBeLessThanOrEqual(like!.x);
+        expect(campus!.y).toBeGreaterThanOrEqual(like!.y);
+        expect(campus!.y + campus!.height).toBeLessThanOrEqual(like!.y + like!.height);
+      }
       expect(like!.x + like!.width).toBeLessThanOrEqual(view!.x);
       expect(view!.x + view!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width);
     } else {

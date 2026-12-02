@@ -190,13 +190,24 @@
   margin: 0;
   padding: 0;
   min-width: 0;
+  border: 0;
+  background: transparent;
 }
 .explore-content .explore-control-header .results.explore-results-toolbar {
-  border-top: 0;
-  border-bottom: 1px solid var(--surface-stroke);
-  min-height: 47px;
-  margin: 0 0 var(--ui-space-4);
-  padding: 0 0 var(--ui-space-2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--ui-space-2) var(--ui-space-3);
+  min-height: 0;
+  margin: 0 0 var(--ui-space-3);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.explore-content .explore-results-toolbar .explore-results-count { margin: 0; }
+.explore-content .explore-results-toolbar .explore-sort-control {
+  width: clamp(15rem, 33vw, 21rem);
+  margin: 0;
 }
 .explore-content .explore-results.listing-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -210,7 +221,7 @@
   }
 }
 @media (max-width: 760px) {
-  .explore-page-heading { margin: 0 0 12px; }
+  .explore-page-heading { gap: var(--ui-space-2); margin: 0 0 var(--ui-space-3); }
   .explore-page-heading h1 { font-size: var(--ui-type-2xl); }
   .explore-mobile-filter-toggle {
     display: inline-flex;
@@ -231,6 +242,19 @@
     background: var(--surface-soft);
     border-color: var(--forest);
   }
+  .explore-mobile-filter-toggle svg { flex: none; }
+  .explore-mobile-filter-count {
+    display: grid;
+    place-items: center;
+    min-width: 20px;
+    min-height: 20px;
+    padding-inline: 4px;
+    border-radius: var(--ui-radius-full);
+    background: var(--color-primary-light);
+    color: var(--color-primary-dark);
+    font-size: var(--ui-type-xs);
+    line-height: 1;
+  }
   .explore-sidebar-layout {
     display: flex;
     flex-direction: column;
@@ -247,6 +271,13 @@
   .explore-checkbox-options { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
   .explore-checkbox-choice { min-height: 44px; padding: var(--ui-space-2) var(--ui-space-1); }
   .explore-content { width: 100%; }
+  .explore-content .explore-control-header .results.explore-results-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .explore-content .explore-results-toolbar .explore-sort-control {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
   .explore-mobile-filter-done {
     display: block;
     width: 100%;
@@ -264,6 +295,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
+}
+@media (max-width: 480px) {
+  .explore-content .market-card__footer { display: grid; gap: var(--ui-space-1); }
+  .explore-content .market-card__footer .listing-card-engagement { justify-self: start; }
 }
 @media (max-width: 360px) {
   .explore-page-heading h1 { font-size: 1.35rem; }

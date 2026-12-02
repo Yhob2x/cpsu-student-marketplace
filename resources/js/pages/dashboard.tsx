@@ -7,6 +7,7 @@ import { Icon } from '@/components/icons';
 import { ListingAppreciation } from '@/components/listings/listing-appreciation';
 import { ExistingPhotoChoices, SelectedPhotoPreviews } from '@/components/listings/selected-photo-previews';
 import { SellerAvatar } from '@/components/stores/seller-avatar';
+import { StoreConfirmation, type StoreConfirmationDetails } from '@/components/stores/store-confirmation';
 import { StoreFollowers } from '@/components/stores/store-followers';
 import { StorePerformanceSummary } from '@/components/stores/store-performance-summary';
 import { ListingCardsSkeleton, OperationProgress } from '@/components/ui/async-feedback';
@@ -65,6 +66,7 @@ export function Dashboard() {
   const [composerOpen, setComposerOpen] = useState(false);
   const [createDirty, setCreateDirty] = useState(false);
   const [editDirty, setEditDirty] = useState(false);
+  const [confirmation, setConfirmation] = useState<StoreConfirmationDetails | null>(null);
   const listingRequest = useRef(0);
   const createInFlight = useRef(false);
   const editInFlight = useRef(false);
@@ -135,8 +137,7 @@ export function Dashboard() {
     const opener = composerOpener.current?.isConnected ? composerOpener.current : newListingAction.current;
     opener?.focus();
   };
-  const sellAgain = (listing: RepeatListing, opener: HTMLButtonElement) => {
-    if (createDirty && !window.confirm('Replace the unsaved details in your new listing form?')) return;
+  const prepareRepeatListing = (listing: RepeatListing, opener: HTMLButtonElement) => {
     setRepeatListing(listing);
     setNewListingKind(listing.type);
     setNewCategoryId(String(listing.categoryId));
@@ -144,14 +145,24 @@ export function Dashboard() {
     setCreateDirty(false);
     openListingComposer(opener);
   };
-  const startBlankListing = () => {
-    if (createDirty && !window.confirm('Clear the unsaved details in your new listing form?')) return;
+  const clearListingComposer = () => {
     setRepeatListing(null);
     setNewListingKind('');
     setNewCategoryId('');
     setNewFiles([]); setNewCoverIndex(0); setNewSelectionError('');
     setCreateDirty(false);
     requestAnimationFrame(() => createTitle.current?.focus());
+  };
+  const confirmComposerChange = (title: string, confirmLabel: string, onConfirm: () => void) => {
+    if (!createDirty) {
+      onConfirm();
+      return;
+    }
+    setConfirmation({
+      title, confirmLabel, onConfirm,
+      message: 'The unsaved details and photos in your new listing form will be cleared.',
+      cancelLabel: 'Keep editing',
+    });
   };
   const createStore = async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); try { await api('/seller/store', { body: Object.fromEntries(new FormData(e.currentTarget)) }); await reload(); showActionFeedback({ kind: 'success', title: 'Store created', message: 'Your store details were saved.', presentation: 'center' }); } catch (x) { setErr(explain(x)); } };
   const uploadOnePhoto = async (id: number, file: File) => {
@@ -199,32 +210,52 @@ export function Dashboard() {
     } catch (x) { setErr(explain(x)); }
     finally { createInFlight.current = false; setCreatingListing(false); setPhotoProgress(null); }
   };
-  const changeAvailability = async (id: number, availability: 'available' | 'reserved' | 'sold'): Promise<boolean> => {
-    // Sold is terminal in v1: the listing leaves public search and cannot be relisted, so a mis-picked option must not end it silently.
-    if (availability === 'sold' && !window.confirm('Mark this listing as sold? Sold is final — it disappears from public search and cannot be relisted or made available again.')) return false;
+  const changeAvailability = async (id: number, availability: 'available' | 'reserved' | 'sold') => {
     setPending(id);
     try {
       await api(`/seller/listings/${id}/availability`, { method: 'PATCH', body: { availability } });
       setErr(''); setOk(availability === 'sold' ? 'Marked as sold. A sold listing cannot be relisted.' : `Availability updated to ${availability}.`);
       showActionFeedback({ kind: 'success', title: availability === 'sold' ? 'Listing marked sold' : 'Availability updated', message: availability === 'sold' ? 'This listing is no longer available to buyers.' : `Listing is now ${availability}.` });
-      await load();
-    } catch (x) { setErr(explain(x)); return false; } finally { setPending(null); }
-    return true;
+      await load(true);
+      if (availability === 'sold') {
+        requestAnimationFrame(() => (document.getElementById(`store-listing-${id}`) ?? listingsHeading.current)?.focus());
+      }
+    } catch (x) { setErr(explain(x)); } finally { setPending(null); }
   };
-  const deleteListing = async (id: number, title: string, type: ListingKind) => {
-    const product = type === 'physical_product';
-    const confirmation = product
-      ? `Delete “${title}”? Its photos will be permanently deleted, including any stored in Google Drive. Your conversations and review history will be kept.`
-      : 'Remove this listing and permanently delete its photos? Your conversations and review history will be kept.';
-    if (!window.confirm(confirmation)) return;
+  const requestAvailability = (id: number, title: string, availability: 'available' | 'reserved' | 'sold') => {
+    if (availability !== 'sold') {
+      void changeAvailability(id, availability);
+      return;
+    }
+    setConfirmation({
+      title: 'Mark this listing as sold?',
+      subject: title,
+      message: 'This listing will leave public search. Marking it as sold is final.',
+      confirmLabel: 'Mark as sold',
+      onConfirm: () => void changeAvailability(id, 'sold'),
+    });
+  };
+  const deleteListing = async (id: number, product: boolean) => {
     setPending(id);
     try {
       await api(`/seller/listings/${id}`, { method: 'DELETE' });
       setErr('');
       setOk(product ? 'Product deleted. Photo cleanup has started.' : 'Listing removed from marketplace browsing.');
-      showActionFeedback({ kind: 'success', title: product ? 'Product deleted' : 'Listing removed', message: 'This listing is no longer shown in the marketplace.' });
-      await load();
+      showActionFeedback({ kind: 'success', title: product ? 'Product deleted' : 'Service removed', message: 'Photo cleanup runs in the background.' });
+      await load(true);
+      listingsHeading.current?.focus();
     } catch (x) { setErr(explain(x)); } finally { setPending(null); }
+  };
+  const requestDeletion = (id: number, title: string, type: ListingKind) => {
+    const product = type === 'physical_product';
+    setConfirmation({
+      title: product ? 'Delete product?' : 'Remove service?',
+      subject: title,
+      message: 'Its photos will be permanently deleted. Your conversations and review history will be kept.',
+      confirmLabel: product ? 'Delete product' : 'Remove service',
+      cancelLabel: product ? 'Keep product' : 'Keep service',
+      onConfirm: () => void deleteListing(id, product),
+    });
   };
   const renewListing = async (id: number) => {
     setPending(id);
@@ -283,20 +314,33 @@ export function Dashboard() {
     finally { editInFlight.current = false; setSavingEdit(false); setPhotoProgress(null); }
   };
   const closeEditor = (restoreFocus = true) => {
-    if (editDirty && !window.confirm('Discard unsaved changes to this listing?')) return false;
     setEditing(null); setEditFiles([]); setEditCover(null); setEditSelectionError(''); setEditDirty(false);
     if (restoreFocus) requestAnimationFrame(() => document.getElementById(`store-listing-${editing?.id}`)?.focus());
-    return true;
   };
-  const openEditor = (listing: any) => {
-    if (editing && !closeEditor(false)) return;
+  const confirmEditDiscard = (onConfirm: () => void) => {
+    if (!editDirty) {
+      onConfirm();
+      return;
+    }
+    setConfirmation({
+      title: 'Discard changes?',
+      subject: editing?.title,
+      message: 'Your unsaved edits and newly selected photos will be lost.',
+      confirmLabel: 'Discard changes',
+      cancelLabel: 'Keep editing',
+      onConfirm,
+    });
+  };
+  const openEditor = (listing: any) => confirmEditDiscard(() => {
+    if (editing) closeEditor(false);
     setEditing(listing); setEditDirty(false);
     setEditCategoryId(String(listing.categoryId)); setEditFiles([]);
     setEditCover(listing.media.length ? { source: 'existing', id: listing.media.slice().sort((a: any, b: any) => a.position - b.position || a.id - b.id)[0].id } : null);
     setEditSelectionError(''); setErr(''); setOk('');
-  };
+  });
   const campus = me.affiliations.find(a => a.status === 'verified') ?? me.affiliations[0];
   return <div className="my-store">
+    {confirmation && <StoreConfirmation details={confirmation} onDismiss={() => setConfirmation(null)} />}
     {me.storeId ? <section className="storefront-identity store-dashboard-identity" aria-labelledby="store-dashboard-name">
       <div className="storefront-identity-content">
         <div className="storefront-primary">
@@ -348,7 +392,8 @@ export function Dashboard() {
         <p className="muted">{repeatListing ? 'Create a new draft using the details from this sold listing.' : 'Add the details, save your draft, then submit it for campus review.'}</p>
         {categoriesError && <p className="err" role="alert">Could not load categories: {categoriesError} <LegacyButton type="button" className="ghost" onClick={() => { void loadCategories(); }}>Retry categories</LegacyButton></p>}
         {categoriesLoading && <p className="muted" role="status">Loading categories…</p>}
-        {repeatListing && <LegacyButton type="button" className="ghost store-start-blank" onClick={startBlankListing}>Start blank instead</LegacyButton>}
+        {repeatListing && <LegacyButton type="button" className="ghost store-start-blank"
+          onClick={() => confirmComposerChange('Clear the form?', 'Start blank', clearListingComposer)}>Start blank instead</LegacyButton>}
         <fieldset className="listing-kind-field" disabled={creatingListing}>
           <legend>What are you listing?</legend>
           <p className="listing-kind-hint">Choose one to see the right categories.</p>
@@ -433,7 +478,7 @@ export function Dashboard() {
               onCoverChange={index => { setEditCover({ source: 'new', index }); setEditDirty(true); }} disabled={savingEdit} />}
             {savingEdit && <OperationProgress stage={saveStage} progress={photoProgress} />}
             <p className="muted" id="edit-photo-policy">Choose a cover from existing or new photos. Explicit or harmful images are prohibited. Adding photos to a published listing sends it back for review.</p>
-            <div className="row"><LegacyButton className="" disabled={savingEdit || categoriesLoading || Boolean(categoriesError)}>{savingEdit ? 'Saving…' : 'Save changes'}</LegacyButton><LegacyButton type="button" className="ghost" disabled={savingEdit} onClick={() => closeEditor()}>Cancel</LegacyButton></div></form>
+            <div className="row"><LegacyButton className="" disabled={savingEdit || categoriesLoading || Boolean(categoriesError)}>{savingEdit ? 'Saving…' : 'Save changes'}</LegacyButton><LegacyButton type="button" className="ghost" disabled={savingEdit} onClick={() => confirmEditDiscard(closeEditor)}>Cancel</LegacyButton></div></form>
         : <Panel as="article" key={l.id} id={`store-listing-${l.id}`} tabIndex={-1} className="store-listing">
             <StoreListingPhoto media={l.media} title={l.title} type={l.type} />
             <div className="store-listing-main">
@@ -452,14 +497,28 @@ export function Dashboard() {
               </div>
               {l.status !== 'published' && <p className="muted store-listing-help">{l.status === 'draft' ? 'Submit for campus review when ready.' : l.status === 'changes_requested' ? 'Edit and resubmit for review.' : l.status === 'pending_review' ? 'Waiting for a campus reviewer.' : l.status === 'rejected' ? 'Not approved for publication.' : l.status === 'suspended' ? 'Removed from public browsing by a reviewer.' : "Check this listing's review status."}</p>}
               {l.status === 'published' && <Link className="store-listing-view" to={`/listings/${l.id}`} aria-label={`View listing: ${l.title}`}>View listing <Icon name="arrow" size={15} /></Link>}
-              {l.status === 'published' && l.expiresAt && l.availabilityState !== 'sold' && <p className="muted store-listing-help">{l.expired ? 'Expired ' : 'Expires '}<time dateTime={l.expiresAt}>{listingExpiryFormat.format(new Date(l.expiresAt))}</time></p>}
             </div>
+            {l.status === 'published' && l.type === 'physical_product' && l.availabilityState !== 'sold' && (
+              <div className="store-listing-term">
+                {l.expiresAt && <p>
+                  <span>{l.expired ? 'Expired on' : 'Expires'}</span>
+                  <time dateTime={l.expiresAt}>{listingExpiryFormat.format(new Date(l.expiresAt))}</time>
+                </p>}
+                <LegacyButton type="button" className={`store-listing-renew${l.expired ? '' : ' ghost'}`}
+                  aria-label={`Renew ${l.title} for 30 days`} title="Renew for 30 days"
+                  disabled={pending === l.id} onClick={() => renewListing(l.id)}>Renew</LegacyButton>
+              </div>
+            )}
             <div className="store-listing-actions">{!['pending_review', 'suspended', 'rejected'].includes(l.status) && l.availabilityState !== 'sold' && <IconAction className="store-edit-action" icon="edit" label={`Edit ${l.title}`} onClick={() => openEditor(l)} />}
             {['draft', 'changes_requested'].includes(l.status) && <LegacyButton type="button" className="" disabled={pending === l.id} onClick={() => submit(l.id)}>{pending === l.id ? 'Submitting…' : 'Submit for review'}</LegacyButton>}
-            {l.status === 'published' && l.type === 'physical_product' && l.availabilityState !== 'sold' && <LegacyButton type="button" className="" aria-label={`Renew ${l.title} for 30 days`} disabled={pending === l.id} onClick={() => renewListing(l.id)}>Renew for 30 days</LegacyButton>}
-            {l.status === 'published' && l.availabilityState !== 'sold' && <select aria-label={`Availability for ${l.title}`} value={l.availabilityState || 'available'} disabled={pending === l.id} onChange={async e => { const next = e.target.value as 'available' | 'reserved' | 'sold'; if (!(await changeAvailability(l.id, next))) e.target.value = l.availabilityState || 'available'; }}><option value="available">Available</option><option value="reserved">Reserved</option><option value="sold">Sold (final)</option></select>}
-            {l.status === 'published' && l.availabilityState === 'sold' && <LegacyButton type="button" className="" aria-label={`Sell ${l.title} again`} disabled={creatingListing} onClick={event => sellAgain(l, event.currentTarget)}>Sell again</LegacyButton>}
-            <LegacyButton type="button" className="ghost store-remove" disabled={pending === l.id} onClick={() => deleteListing(l.id, l.title, l.type)}>{l.type === 'physical_product' ? 'Delete product' : 'Remove'}</LegacyButton></div></Panel>)}</div>}
+            {l.status === 'published' && l.availabilityState !== 'sold' && <select aria-label={`Availability for ${l.title}`} value={l.availabilityState || 'available'} disabled={pending === l.id}
+              onChange={event => requestAvailability(l.id, l.title, event.target.value as 'available' | 'reserved' | 'sold')}><option value="available">Available</option><option value="reserved">Reserved</option><option value="sold">Sold (final)</option></select>}
+            {l.status === 'published' && l.availabilityState === 'sold' && <LegacyButton type="button" className="" aria-label={`Sell ${l.title} again`} disabled={creatingListing} onClick={event => {
+              const opener = event.currentTarget;
+              confirmComposerChange('Replace the form details?', 'Replace details', () => prepareRepeatListing(l, opener));
+            }}>Sell again</LegacyButton>}
+            <LegacyButton type="button" className="ghost store-remove" aria-label={l.type === 'physical_product' ? `Delete product: ${l.title}` : `Remove service: ${l.title}`}
+              disabled={pending === l.id} aria-haspopup="dialog" onClick={() => requestDeletion(l.id, l.title, l.type)}>{l.type === 'physical_product' ? 'Delete' : 'Remove'}</LegacyButton></div></Panel>)}</div>}
       {!listingsLoading && !listingLoadError && pageCount > 1 && <nav className="store-pagination" aria-label="Your listings pages"><IconAction className="page-nav-button" icon="chevronLeft" label="Previous listings page" disabled={currentPage === 1} onClick={() => changeListingPage(currentPage - 1)} /><span>Page {currentPage} of {pageCount}</span><IconAction className="page-nav-button" icon="chevronRight" label="Next listings page" disabled={currentPage === pageCount} onClick={() => changeListingPage(currentPage + 1)} /></nav>}
       </section>
     </>}

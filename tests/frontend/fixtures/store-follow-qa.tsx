@@ -21,7 +21,7 @@ const following: StoreFollowPage = { total: 2, followerCount: 3, followingCount:
 function Fixture() {
   const [tab, setTab] = useState<FollowTab>(new URLSearchParams(location.search).get('tab') === 'following' ? 'following' : 'followers');
   useEffect(() => { window.setTimeout(() => {
-    document.querySelector<HTMLButtonElement>(tab === 'following' ? '[aria-label="View 2 followed stores"]' : '[aria-label="View 3 followers"]')?.click();
+    document.querySelector<HTMLButtonElement>(tab === 'following' ? '[aria-label="Following 2"]' : '[aria-label="Followers 3"]')?.click();
   }, 100); }, []);
   return <main className="wrap"><div className="my-store"><section className="storefront-identity store-dashboard-identity">
     <div className="storefront-banner" /><div className="storefront-identity-content"><div className="storefront-primary-text"><h1>My store</h1><p>Main Campus</p></div></div>

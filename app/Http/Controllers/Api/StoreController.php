@@ -23,7 +23,7 @@ class StoreController extends Controller
 
     public function mostFollowed(): JsonResponse
     {
-        $available = fn ($listing) => $listing->where('status', 'published')->where('availabilityState', 'available')->whereNull('deletedAt');
+        $available = fn ($listing) => ListingAccess::publishedListing($listing)->where('availabilityState', 'available');
         $stores = ListingAccess::visibleStore(SellerProfile::query())
             ->whereHas('listings', $available)
             ->whereHas('storeFollows')
@@ -136,7 +136,8 @@ class StoreController extends Controller
             throw new ApiError(404, 'not_found');
         }
 
-        $listingQuery = Listing::query()->where('sellerProfileId', $store->id)->where('status', 'published')->whereNull('deletedAt')->where('availabilityState', 'available');
+        $published = fn ($query) => ListingAccess::publishedListing($query->where('sellerProfileId', $store->id));
+        $listingQuery = $published(Listing::query())->where('availabilityState', 'available');
         if ($limit !== null) {
             if ($beforeId !== null) {
                 $listingQuery->where('id', '<', $beforeId);
@@ -150,11 +151,11 @@ class StoreController extends Controller
         $stores ??= $this->visibleStoreNames();
         $slug = StoreSlug::canonical($stores, ['id' => $store->id, 'storeName' => $store->storeName]);
         $follow = ListingPresenter::followSummary($store->id, $request->attributes->get('authUser')?->id);
-        $publishedCount = Listing::query()->where('sellerProfileId', $store->id)->where('status', 'published')->whereNull('deletedAt')->count();
+        $publishedCount = $published(Listing::query())->count();
         $availableCount = $limit !== null
-            ? Listing::query()->where('sellerProfileId', $store->id)->where('status', 'published')->whereNull('deletedAt')->where('availabilityState', 'available')->count()
+            ? $published(Listing::query())->where('availabilityState', 'available')->count()
             : $rows->count();
-        $appreciationCount = ListingAppreciation::query()->whereHas('listing', fn ($listing) => $listing->where('sellerProfileId', $store->id)->where('status', 'published')->whereNull('deletedAt'))->count();
+        $appreciationCount = ListingAppreciation::query()->whereHas('listing', $published)->count();
         $stocks = ListingPresenter::stocks($rows->pluck('id')->all());
         $activity = ListingPresenter::activityBadge($publishedCount, $follow['count']);
         $isStudent = $store->sellerType->value === 'student';

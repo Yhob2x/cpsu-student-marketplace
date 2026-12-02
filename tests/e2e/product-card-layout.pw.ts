@@ -6,12 +6,12 @@ const photo = 'data:image/svg+xml,' + encodeURIComponent(
 
 /** Trending on Campus falls back to fresh listings when nothing is popular yet. */
 async function homeListings(page: Page, items: unknown[]) {
-  await page.route('**/api/v1/listings/popular', route => route.fulfill({ json: { items: [] } }));
-  await page.route('**/api/v1/listings/fresh', route => route.fulfill({ json: { items } }));
+  await page.route(/\/api\/v1\/listings\/popular(?:\?.*)?$/, route => route.fulfill({ json: { items: [] } }));
+  await page.route(/\/api\/v1\/listings\/fresh(?:\?.*)?$/, route => route.fulfill({ json: { items } }));
 }
 
 test('Trending on Campus scrolls through ten cards in one row without arrow controls', async ({ page }) => {
-  await mockMarketplace(page, 'buyer');
+  await mockMarketplace(page, 'guest');
   const fresh = Array.from({ length: 12 }, (_, index) => ({
     ...syntheticListing, id: 91 + index, title: `Campus listing ${index + 1}`, images: [photo],
   }));
@@ -59,6 +59,28 @@ test('Trending on Campus scrolls through ten cards in one row without arrow cont
     await rail.press('ArrowRight');
   }
   await expect.poll(() => rail.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+});
+
+test('Trending on Campus shows ranked and fresh listings from the signed-in student’s campus', async ({ page }) => {
+  await mockMarketplace(page, 'buyer');
+  const ranked = { ...syntheticListing, title: 'Main Campus ranked listing' };
+  const fresh = { ...syntheticListing, id: 92, title: 'Main Campus fresh listing' };
+  const otherCampus = {
+    ...syntheticListing, id: 93, title: 'Other campus listing',
+    campus: { id: 2, code: 'OTHER', name: 'Other Campus' },
+  };
+  await page.route(/\/api\/v1\/listings\/(popular|fresh)(?:\?.*)?$/, route => {
+    const url = new URL(route.request().url());
+    const items = url.pathname.endsWith('/popular') ? [ranked] : [fresh];
+    if (url.searchParams.get('campusId') !== '1') items.unshift(otherCampus);
+    return route.fulfill({ json: { items } });
+  });
+
+  await page.goto('/');
+
+  const trending = page.getByRole('region', { name: 'Trending on Campus', exact: true });
+  await expect(trending.getByRole('heading', { level: 3 })).toHaveText([ranked.title, fresh.title]);
+  await expect(trending.getByRole('link', { name: 'View more' })).toHaveAttribute('href', '/explore?campusId=1');
 });
 
 test('Concept 2 listing card stays legible, with touch-sized actions that never overlap', async ({ page }) => {

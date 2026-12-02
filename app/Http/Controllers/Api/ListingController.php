@@ -33,8 +33,7 @@ class ListingController extends Controller
         $page = ApiQuery::int($input, 'page', 1, 1);
         $pageSize = ApiQuery::int($input, 'pageSize', 20, 1, 50);
 
-        $query = Listing::query()->where('status', 'published')->where('availabilityState', 'available')->whereNull('deletedAt')
-            ->whereIn('Listing.sellerProfileId', ListingAccess::visibleStoreIds($sellerType));
+        $query = ListingAccess::publicListing(Listing::query(), $sellerType)->where('availabilityState', 'available');
 
         if ($text !== null && $text !== '') {
             $query->where(fn ($match) => $match->where('title', 'like', "%{$text}%")->orWhere('description', 'like', "%{$text}%"));
@@ -76,17 +75,21 @@ class ListingController extends Controller
         ]);
     }
 
-    public function popular(): JsonResponse
+    public function popular(Request $request): JsonResponse
     {
+        $campusId = ApiQuery::int(ApiQuery::all($request), 'campusId', min: 1);
+
         return ApiResponse::json([
             'ranking' => 'appreciations_and_views',
-            'items' => ListingPresenter::ranked(ListingPresenter::popularIds()),
+            'items' => ListingPresenter::ranked(ListingPresenter::popularIds($campusId)),
         ], 200, ['Cache-Control' => 'no-store']);
     }
 
-    public function fresh(): JsonResponse
+    public function fresh(Request $request): JsonResponse
     {
-        return ApiResponse::json(['items' => ListingPresenter::ranked(ListingPresenter::freshIds())]);
+        $campusId = ApiQuery::int(ApiQuery::all($request), 'campusId', min: 1);
+
+        return ApiResponse::json(['items' => ListingPresenter::ranked(ListingPresenter::freshIds($campusId))]);
     }
 
     public function show(Request $request, string $id): JsonResponse
@@ -105,7 +108,7 @@ class ListingController extends Controller
             $reviewer = $campuses === 'all' || in_array($listing->campusId, $campuses, true);
         }
 
-        $publiclyVisible = $listing->deletedAt === null && $listing->status->value === 'published'
+        $publiclyVisible = $listing->deletedAt === null && $listing->status->value === 'published' && ! $listing->isExpired()
             && $listing->seller->approvalStatus->value === 'approved' && $listing->seller->owner->status->value === 'active';
         if (! $publiclyVisible && ! $owner && ! $reviewer) {
             throw new ApiError(404, 'not_found');

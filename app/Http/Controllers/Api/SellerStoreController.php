@@ -62,7 +62,7 @@ class SellerStoreController extends Controller
             return ApiResponse::json(null, 200, $headers);
         }
 
-        $published = Listing::query()->where('sellerProfileId', $store->id)->where('status', 'published')->whereNull('deletedAt')->count();
+        $published = ListingAccess::publishedListing(Listing::query()->where('sellerProfileId', $store->id))->count();
         $activity = ListingPresenter::activityBadge($published, ListingPresenter::followSummary($store->id)['count']);
 
         return ApiResponse::json([

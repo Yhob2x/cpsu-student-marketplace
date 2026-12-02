@@ -12,6 +12,7 @@ return [
         return preg_match('/^(?:[A-Za-z]:[\\\\\/]|[\\\\\/])/', $directory) === 1 ? $directory : base_path($directory);
     })(),
     'media_storage' => env('MEDIA_STORAGE', 'local'),
+    'drive_media_cache' => filter_var(env('DRIVE_MEDIA_CACHE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
     'google_drive' => [
         'client_id' => env('GOOGLE_DRIVE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_DRIVE_CLIENT_SECRET'),

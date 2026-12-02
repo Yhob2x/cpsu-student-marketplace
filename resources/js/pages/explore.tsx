@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { IconAction } from '@/components/icon-action';
@@ -39,6 +39,7 @@ export function Discover() {
   const [error, setError] = useState('');
   const [retryRequest, setRetryRequest] = useState(0);
   const [resolvedRequestKey, setResolvedRequestKey] = useState<string | null>(null);
+  const requestedResults = useRef(false);
   const [loadedSearch, setLoadedSearch] = useState('');
   const currentPage = Math.max(1, Number(sp.get('page')) || 1);
   const pageCount = Math.ceil((total ?? 0) / 20);
@@ -91,18 +92,23 @@ export function Discover() {
       setItems([]); setTotal(null); setResolvedRequestKey(requestKey);
       return () => { active = false; };
     }
-    const t = setTimeout(() => api(`/listings?${query}`)
-      .then(r => { if (active) {
-        setItems(r.items); setTotal(r.total); setError('');
-        setLoadedSearch(new URLSearchParams(query).get('q') ?? '');
-        setResolvedRequestKey(requestKey);
-      } })
-      .catch(e => { if (active) {
-        setError(e instanceof ApiError && e.status === 429
-          ? 'Too many requests. Wait a few minutes before retrying.'
-          : 'Listings are temporarily unavailable. Check your connection and try again.');
-        setItems([]); setTotal(null); setResolvedRequestKey(requestKey);
-      } }), 250);
+    const loadResults = () => {
+      requestedResults.current = true;
+      void api(`/listings?${query}`)
+        .then(r => { if (active) {
+          setItems(r.items); setTotal(r.total); setError('');
+          setLoadedSearch(new URLSearchParams(query).get('q') ?? '');
+          setResolvedRequestKey(requestKey);
+        } })
+        .catch(e => { if (active) {
+          setError(e instanceof ApiError && e.status === 429
+            ? 'Too many requests. Wait a few minutes before retrying.'
+            : 'Listings are temporarily unavailable. Check your connection and try again.');
+          setItems([]); setTotal(null); setResolvedRequestKey(requestKey);
+        } });
+    };
+    // Debounce later filter changes while starting the first request on the next task.
+    const t = setTimeout(loadResults, requestedResults.current ? 250 : 0);
     return () => { active = false; clearTimeout(t); };
   }, [query, retryRequest, priceError]);
 

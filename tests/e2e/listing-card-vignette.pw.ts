@@ -9,8 +9,8 @@ for (const path of ['/', '/explore']) {
     await mockMarketplace(page, 'buyer');
     const items = [{ ...syntheticListing, images: [photo, photo] }];
     // Home's first rail shows fresh listings until something is popular.
-    if (path === '/') await page.route('**/api/v1/listings/popular', route => route.fulfill({ json: { items: [] } }));
-    await page.route(path === '/' ? '**/api/v1/listings/fresh' : '**/api/v1/listings?*', route =>
+    if (path === '/') await page.route(/\/api\/v1\/listings\/popular(?:\?.*)?$/, route => route.fulfill({ json: { items: [] } }));
+    await page.route(path === '/' ? /\/api\/v1\/listings\/fresh(?:\?.*)?$/ : '**/api/v1/listings?*', route =>
       route.fulfill({ json: { items, total: 1, page: 1, pageSize: 20 } }));
     await page.goto(path);
 

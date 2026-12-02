@@ -6,6 +6,7 @@ import { ListingAppreciation } from '@/components/listings/listing-appreciation'
 import { ListingViews } from '@/components/listings/listing-views';
 import { SellerAvatar } from '@/components/stores/seller-avatar';
 import { peso } from '@/lib/api';
+import { listingPhotoUrl } from '@/lib/listings/listing-photo-url';
 import { useMe } from '@/providers/session-provider';
 import type { Listing } from '@/types/listing';
 
@@ -46,7 +47,7 @@ export function ListingCard({ l, priority = false }: { l: Listing; priority?: bo
       <Link to={`/listings/${l.id}`} className="card-link" aria-label={`View ${l.title}`} />
       <div className="img product-photo market-card__photo">
         {showImage
-          ? <img src={imageSrc} alt="" loading={priority ? 'eager' : 'lazy'} decoding="async" onError={() => setFailedImageSrc(imageSrc)} />
+          ? <img src={listingPhotoUrl(imageSrc, 'thumb')} alt="" loading={priority ? 'eager' : 'lazy'} decoding="async" onError={() => setFailedImageSrc(imageSrc)} />
           : <span className="photo-placeholder"><Icon name="tag" size={30} /><span>{imageSrc ? 'Photo unavailable' : 'No photo yet'}</span></span>}
         {l.images.length > 1 && <span className="product-photo-multiple">{l.images.length} photos</span>}
         {!staff && <button type="button" className="listing-save-btn market-card__save" aria-pressed={saved} aria-label={saveLabel}

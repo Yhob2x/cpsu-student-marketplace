@@ -10,6 +10,7 @@ use App\Enums\ListingType;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 
 /** Generated from the approved Prisma schema. Table and column names must not change. */
 class Listing extends MarketplaceModel
@@ -24,7 +25,9 @@ class Listing extends MarketplaceModel
 
     public const UPDATED_AT = 'updatedAt';
 
-    protected $fillable = ['sellerProfileId', 'campusId', 'categoryId', 'type', 'title', 'description', 'price', 'priceBasis', 'currency', 'availability', 'availabilityState', 'condition', 'deletedAt', 'reservationTransactionId', 'handoffNote', 'status', 'flags', 'createdAt', 'updatedAt'];
+    public const PRODUCT_TERM_DAYS = 30;
+
+    protected $fillable = ['sellerProfileId', 'campusId', 'categoryId', 'type', 'title', 'description', 'price', 'priceBasis', 'currency', 'availability', 'availabilityState', 'condition', 'deletedAt', 'expiresAt', 'reservationTransactionId', 'handoffNote', 'status', 'flags', 'createdAt', 'updatedAt'];
 
     protected function casts(): array
     {
@@ -38,12 +41,23 @@ class Listing extends MarketplaceModel
             'availabilityState' => AvailabilityState::class,
             'condition' => ListingCondition::class,
             'deletedAt' => 'datetime',
+            'expiresAt' => 'datetime',
             'reservationTransactionId' => 'integer',
             'status' => ListingStatus::class,
             'flags' => 'array',
             'createdAt' => 'datetime',
             'updatedAt' => 'datetime',
         ];
+    }
+
+    public function isExpired(): bool
+    {
+        return $this->expiresAt?->lte(Carbon::now('UTC')) ?? false;
+    }
+
+    public static function newProductExpiry(): string
+    {
+        return Carbon::now('UTC')->addDays(self::PRODUCT_TERM_DAYS)->format('Y-m-d H:i:s.v');
     }
 
     public function seller(): BelongsTo

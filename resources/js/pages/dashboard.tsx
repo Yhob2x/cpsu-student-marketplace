@@ -34,6 +34,8 @@ function StoreListingPhoto({ media, title, type }: { media: { id: number; positi
 
 type RepeatListing = { id: number; type: ListingKind; categoryId: number; title: string; description: string; price: number; priceBasis?: string | null; condition?: string | null; stockQuantity?: number | null };
 
+const listingExpiryFormat = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' });
+
 export function Dashboard() {
   const { me, reload } = useMe(); const [listings, setListings] = useState<any[]>([]); const [cats, setCats] = useState<any[]>([]); const [err, setErr] = useState(''); const [ok, setOk] = useState('');
   const [ownerStore, setOwnerStore] = useState<{ storeName: string; avatarUrl?: string | null; badge?: string; badgeReason?: string } | null>(null);
@@ -108,7 +110,7 @@ export function Dashboard() {
   const visibleListings = listings.filter(l => !l.deletedAt);
   const matchingListings = visibleListings.filter(l =>
     l.title.toLocaleLowerCase().includes(listingQuery.trim().toLocaleLowerCase()) &&
-    (listingStatus === 'all' || l.status === listingStatus));
+    (listingStatus === 'all' || (l.expired ? 'expired' : l.status) === listingStatus));
   const pageSize = 6;
   const pageCount = Math.max(1, Math.ceil(matchingListings.length / pageSize));
   const currentPage = Math.min(listingPage, pageCount);
@@ -210,12 +212,25 @@ export function Dashboard() {
     return true;
   };
   const removeListing = async (id: number) => {
-    if (!window.confirm('Remove this listing? Its conversations and review history will be kept.')) return;
+    if (!window.confirm('Remove this listing and permanently delete its photos? Your conversations and review history will be kept.')) return;
     setPending(id);
     try {
       await api(`/seller/listings/${id}`, { method: 'DELETE' });
       setErr(''); setOk('Listing removed from marketplace browsing.'); showActionFeedback({ kind: 'success', title: 'Listing removed', message: 'This listing is no longer shown in the marketplace.' }); await load();
     } catch (x) { setErr(explain(x)); } finally { setPending(null); }
+  };
+  const renewListing = async (id: number) => {
+    setPending(id);
+    try {
+      await api(`/seller/listings/${id}/renew`, { method: 'POST', body: {} });
+      setErr('');
+      setOk('Product listing renewed for 30 days.');
+      await load();
+    } catch (x) {
+      setErr(explain(x));
+    } finally {
+      setPending(null);
+    }
   };
   const submit = async (id: number) => { setPending(id); try { await api(`/seller/listings/${id}/submit`, { method: 'POST', body: {} }); setOk('Submitted. A reviewer will decide soon.'); setErr(''); showActionFeedback({ kind: 'success', title: 'Submitted for review', message: 'Your listing has been sent to a campus reviewer.', presentation: 'center' }); await load(); } catch (x) { setErr(explain(x)); } finally { setPending(null); } };
   const saveEdit = async (e: FormEvent<HTMLFormElement>) => {
@@ -374,7 +389,7 @@ export function Dashboard() {
       {!listingsLoading && !listingLoadError && visibleListings.length > 0 && <>
         <div className="store-listing-filters">
           <Field className="">Find a listing<span className="store-listing-search"><Icon name="search" size={18} /><input ref={listingSearch} type="search" value={listingQuery} onChange={e => { setListingQuery(e.target.value); setListingPage(1); }} placeholder="Search by title" /></span></Field>
-          <Field className="">Status<select value={listingStatus} onChange={e => { setListingStatus(e.target.value); setListingPage(1); }}><option value="all">All statuses</option><option value="draft">Draft</option><option value="changes_requested">Changes requested</option><option value="pending_review">Pending review</option><option value="published">Published</option><option value="rejected">Rejected</option><option value="suspended">Suspended</option></select></Field>
+          <Field className="">Status<select value={listingStatus} onChange={e => { setListingStatus(e.target.value); setListingPage(1); }}><option value="all">All statuses</option><option value="draft">Draft</option><option value="changes_requested">Changes requested</option><option value="pending_review">Pending review</option><option value="published">Published</option><option value="expired">Expired</option><option value="rejected">Rejected</option><option value="suspended">Suspended</option></select></Field>
         </div>
         {matchingListings.length === 0 ? <Panel className="store-empty"><h3>No matching listings</h3><p className="muted">Try another title or status to find your listing.</p><LegacyButton type="button" className="ghost" onClick={clearListingFilters}>Clear filters</LegacyButton></Panel> : <p className="store-listing-range" role="status">Showing {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, matchingListings.length)} of {matchingListings.length} {matchingListings.length === 1 ? 'listing' : 'listings'}</p>}
       </>}
@@ -424,15 +439,17 @@ export function Dashboard() {
                 {l.type === 'physical_product' && typeof l.stockQuantity === 'number' && <p className="listing-stock-label">{l.stockQuantity} in stock{l.reservedQuantity ? ` · ${l.reservedQuantity} reserved` : ''}</p>}
               </div>
               <div className="store-listing-meta">
-                <span className={`status ${l.status}`}>{l.status.replaceAll('_', ' ')}</span>
+                <span className={`status ${l.expired ? 'expired' : l.status}`}>{l.expired ? 'Expired' : l.status.replaceAll('_', ' ')}</span>
                 {l.status === 'published' && l.availabilityState === 'sold' && <span className="status">Sold</span>}
-                {l.status === 'published' && <span className="seller-listing-appreciations" title="Appreciations for this listing"><ListingAppreciation listingId={l.id} signedIn readOnly compact showCount /><span>appreciations</span></span>}
+                {l.status === 'published' && !l.expired && <span className="seller-listing-appreciations" title="Appreciations for this listing"><ListingAppreciation listingId={l.id} signedIn readOnly compact showCount /><span>appreciations</span></span>}
               </div>
               {l.status !== 'published' && <p className="muted store-listing-help">{l.status === 'draft' ? 'Submit for campus review when ready.' : l.status === 'changes_requested' ? 'Edit and resubmit for review.' : l.status === 'pending_review' ? 'Waiting for a campus reviewer.' : l.status === 'rejected' ? 'Not approved for publication.' : l.status === 'suspended' ? 'Removed from public browsing by a reviewer.' : "Check this listing's review status."}</p>}
               {l.status === 'published' && <Link className="store-listing-view" to={`/listings/${l.id}`} aria-label={`View listing: ${l.title}`}>View listing <Icon name="arrow" size={15} /></Link>}
+              {l.status === 'published' && l.expiresAt && l.availabilityState !== 'sold' && <p className="muted store-listing-help">{l.expired ? 'Expired ' : 'Expires '}<time dateTime={l.expiresAt}>{listingExpiryFormat.format(new Date(l.expiresAt))}</time></p>}
             </div>
             <div className="store-listing-actions">{!['pending_review', 'suspended', 'rejected'].includes(l.status) && l.availabilityState !== 'sold' && <IconAction className="store-edit-action" icon="edit" label={`Edit ${l.title}`} onClick={() => openEditor(l)} />}
             {['draft', 'changes_requested'].includes(l.status) && <LegacyButton type="button" className="" disabled={pending === l.id} onClick={() => submit(l.id)}>{pending === l.id ? 'Submitting…' : 'Submit for review'}</LegacyButton>}
+            {l.status === 'published' && l.type === 'physical_product' && l.availabilityState !== 'sold' && <LegacyButton type="button" className="" aria-label={`Renew ${l.title} for 30 days`} disabled={pending === l.id} onClick={() => renewListing(l.id)}>Renew for 30 days</LegacyButton>}
             {l.status === 'published' && l.availabilityState !== 'sold' && <select aria-label={`Availability for ${l.title}`} value={l.availabilityState || 'available'} disabled={pending === l.id} onChange={async e => { const next = e.target.value as 'available' | 'reserved' | 'sold'; if (!(await changeAvailability(l.id, next))) e.target.value = l.availabilityState || 'available'; }}><option value="available">Available</option><option value="reserved">Reserved</option><option value="sold">Sold (final)</option></select>}
             {l.status === 'published' && l.availabilityState === 'sold' && <LegacyButton type="button" className="" aria-label={`Sell ${l.title} again`} disabled={creatingListing} onClick={event => sellAgain(l, event.currentTarget)}>Sell again</LegacyButton>}
             <LegacyButton type="button" className="ghost store-remove" disabled={pending === l.id} onClick={() => removeListing(l.id)}>Remove</LegacyButton></div></Panel>)}</div>}

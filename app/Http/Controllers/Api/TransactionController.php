@@ -376,7 +376,7 @@ class TransactionController extends Controller
 
     private function sellableListing($query)
     {
-        return $query->where('status', 'published')->whereNull('deletedAt')->whereHas('seller', fn ($seller) => ListingAccess::visibleStore($seller));
+        return ListingAccess::publishedListing($query)->whereHas('seller', fn ($seller) => ListingAccess::visibleStore($seller));
     }
 
     private function activeOrder(int $listingId, int $buyerId): ?Transaction

@@ -1,6 +1,26 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { mockMarketplace } from './support/mock-marketplace';
+import { mockMarketplace, syntheticListing } from './support/mock-marketplace';
+
+test('seller can renew an expired product from My Store', async ({ page }) => {
+  const state = await mockMarketplace(page, 'seller');
+  const listing = { ...syntheticListing, media: [], availabilityState: 'available', expired: true, expiresAt: '2026-11-30T04:00:00Z' };
+  state.drafts.push(listing);
+  await page.route('**/api/v1/seller/listings/91/renew', async route => {
+    expect(route.request().method()).toBe('POST');
+    listing.expired = false;
+    listing.expiresAt = '2026-12-30T04:00:00Z';
+    await route.fulfill({ json: { id: listing.id, expired: false, expiresAt: listing.expiresAt } });
+  });
+
+  await page.goto('/dashboard');
+  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: listing.title }) });
+  await expect(card.getByText('Expired', { exact: true })).toBeVisible();
+  await card.getByRole('button', { name: `Renew ${listing.title} for 30 days` }).click();
+  await expect(page.getByText('Product listing renewed for 30 days.')).toBeVisible();
+  await expect(card.getByText('published', { exact: true })).toBeVisible();
+  await expect(card.locator('time')).toHaveAttribute('datetime', listing.expiresAt);
+});
 
 for (const width of [320, 360, 768, 1280]) {
   test('owner dashboard type scale and touch actions at ' + width + 'px', async ({ page }) => {

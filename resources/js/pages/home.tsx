@@ -20,11 +20,15 @@ import type { Listing } from '@/types/listing';
 // Home follows the approved "Concept 2" layout: hero, search and categories, trending listings,
 // then ways to explore. Supporting information follows the marketplace content.
 export function Home() {
-  const { me } = useMe();
+  const { me, ready } = useMe();
   const staff = me?.roles.some(role => ['campus_reviewer', 'university_admin', 'system_admin', 'establishment'].includes(role.role));
+  const affiliation = staff ? undefined : me?.affiliations.find(row => row.status === 'verified') ?? me?.affiliations[0];
+  const campusId = affiliation?.campus.id ?? null;
+  const campusQuery = campusId === null ? '' : `?campusId=${campusId}`;
   const [feed, setFeed] = useState<Listing[] | null>(null);
   const [services, setServices] = useState<Listing[] | null>(null);
-  const [popular, setPopular] = useState<Listing[] | null>(null);
+  const [trendingFeed, setTrendingFeed] = useState<{ campusId: number | null; popular: Listing[]; fresh: Listing[] | null } | null>(null);
+  const [trendingRetry, setTrendingRetry] = useState(0);
   const [mostFollowed, setMostFollowed] = useState<MostFollowedStore[]>([]);
   const [managedContent, setManagedContent] = useState<HomePageView | null>(null);
   const [cats, setCats] = useState<any[]>([]);
@@ -34,7 +38,6 @@ export function Home() {
     const fail = (e: unknown) => setHomeError(explain(e));
     api('/listings/fresh').then(r => setFeed(r.items)).catch(e => { setFeed([]); fail(e); });
     api('/listings?type=service&pageSize=8').then(r => setServices(r.items)).catch(e => { setServices([]); fail(e); });
-    api('/listings/popular').then(r => setPopular(r.items)).catch(e => { setPopular([]); fail(e); });
     api<{ available: boolean; items: MostFollowedStore[] }>('/stores/most-followed')
       .then(r => setMostFollowed(r.available ? r.items : []))
       .catch(e => { setMostFollowed([]); fail(e); });
@@ -43,15 +46,36 @@ export function Home() {
   };
   useEffect(loadHome, []);
   useEffect(() => {
-    const refreshPopular = () => {
-      api<{ items: Listing[] }>('/listings/popular')
-        .then(result => setPopular(result.items))
-        // Preserve the last successful results during an intermittent refresh failure.
-        .catch(() => {});
+    if (!ready) return;
+    let active = true;
+    let latestRefresh = 0;
+    const read = (feed: 'popular' | 'fresh') =>
+      api<{ items: Listing[] }>(`/listings/${feed}${campusQuery}`).then(result => result.items);
+    const load = (feed: 'popular' | 'fresh') => read(feed).catch(error => {
+      if (active) setHomeError(explain(error));
+      return [];
+    });
+    const initialLoad = Promise.all([load('popular'), campusId === null ? null : load('fresh')])
+      .then(([popular, fresh]) => {
+        if (active) setTrendingFeed({ campusId, popular, fresh });
+      });
+    const refreshPopular = async () => {
+      const revision = ++latestRefresh;
+      try {
+        const [popular] = await Promise.all([read('popular'), initialLoad]);
+        if (active && revision === latestRefresh) {
+          setTrendingFeed(current => current?.campusId === campusId ? { ...current, popular } : current);
+        }
+      } catch {
+        // Preserve the last successful ranking during an intermittent refresh failure.
+      }
     };
     window.addEventListener('listing-appreciation-committed', refreshPopular);
-    return () => window.removeEventListener('listing-appreciation-committed', refreshPopular);
-  }, []);
+    return () => {
+      active = false;
+      window.removeEventListener('listing-appreciation-committed', refreshPopular);
+    };
+  }, [ready, campusId, campusQuery, trendingRetry]);
   const skeletonCards = Array.from({ length: 4 }, (_, i) => <div key={i} className="skel card" aria-hidden="true" />);
   const skeletons = <div className="rail">{skeletonCards}</div>;
   // Skeletons while loading; once loaded, an empty section disappears instead of leaving a dead heading.
@@ -71,11 +95,16 @@ export function Home() {
   };
   const homeContent = resolveHomePageContent(managedContent);
   const copy = homeContent.copy;
-  const { trending, fresh, services: serviceRows } = selectHomeListings(feed, popular, services);
+  const scopedFeed = trendingFeed?.campusId === campusId ? trendingFeed : null;
+  const trendingFresh = campusId === null ? feed : scopedFeed?.fresh ?? null;
+  const { trending, fresh, services: serviceRows } = selectHomeListings(feed, scopedFeed?.popular ?? null, services, trendingFresh);
   const canSell = Boolean(me) ? !staff : true;
-  const trendingLoading = feed === null || popular === null;
+  const trendingLoading = !ready || scopedFeed === null || trendingFresh === null;
   return <>
-    {homeError && <Panel className="" role="alert">Some marketplace content could not load. {homeError} <LegacyButton type="button" className="ghost" onClick={loadHome}>Retry</LegacyButton></Panel>}
+    {homeError && <Panel className="" role="alert">Some marketplace content could not load. {homeError} <LegacyButton type="button" className="ghost" onClick={() => {
+      loadHome();
+      setTrendingRetry(retry => retry + 1);
+    }}>Retry</LegacyButton></Panel>}
     <div className="home-top">
       <HomeHero content={homeContent} canSell={canSell} />
       <QuickActions canSell={canSell} />
@@ -89,7 +118,7 @@ export function Home() {
       {(trendingLoading || trending.length > 0) && <section className="home-listing-section trending" aria-labelledby="trending-title" aria-busy={trendingLoading}>
         <div className="sec-head">
           <h2 id="trending-title">Trending on Campus <span className="trending__flame" aria-hidden="true"><Icon name="flame" size={22} filled /></span></h2>
-          <Link to="/explore">View more <Icon name="arrow" size={14} /></Link>
+          <Link to={`/explore${campusQuery}`}>View more <Icon name="arrow" size={14} /></Link>
           <p className="sec-sub">Popular items, services, and skills among CPSU students.</p>
         </div>
         {trendingLoading ? skeletons : <SwipeableListingRail itemCount={trending.length} label="Trending listings" showControls={false}>

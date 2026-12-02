@@ -138,7 +138,7 @@ final class ListingPresenter
         return $items;
     }
 
-    public static function freshIds(): array
+    public static function freshIds(?int $campusId = null): array
     {
         return array_map(fn ($row) => (int) $row->id, DB::select("
             SELECT l.id
@@ -153,14 +153,16 @@ final class ListingPresenter
             ) AS reviews ON reviews.listingId = l.id
             WHERE l.status = 'published' AND l.availabilityState = 'available'
               AND l.deletedAt IS NULL AND s.approvalStatus = 'approved'
+              AND (l.expiresAt IS NULL OR l.expiresAt > ?)
               AND u.status = 'active'
+              AND (? IS NULL OR s.campusId = ?)
             ORDER BY COALESCE(reviews.approvedAt, l.createdAt) DESC, l.id DESC
             LIMIT 24
-        "));
+        ", [ListingAccess::now(), $campusId, $campusId]));
     }
 
     /** Ranks real appreciations and views across the database before applying the limit. */
-    public static function popularIds(): array
+    public static function popularIds(?int $campusId = null): array
     {
         return array_map(fn ($row) => (int) $row->id, DB::select("
             SELECT l.id
@@ -176,8 +178,10 @@ final class ListingPresenter
             WHERE l.status = 'published'
               AND l.availabilityState = 'available'
               AND l.deletedAt IS NULL
+              AND (l.expiresAt IS NULL OR l.expiresAt > ?)
               AND s.approvalStatus = 'approved'
               AND s.sellerType = 'student'
+              AND (? IS NULL OR s.campusId = ?)
               AND owner.status = 'active'
               AND NOT EXISTS (SELECT 1 FROM `UserRole` AS role WHERE role.userId = owner.id)
               AND EXISTS (
@@ -195,6 +199,6 @@ final class ListingPresenter
                 (1 + GREATEST(0, TIMESTAMPDIFF(HOUR, l.createdAt, UTC_TIMESTAMP())) / 720.0)) DESC,
               COALESCE(likes.total, 0) DESC, COALESCE(views.viewCount, 0) DESC, l.createdAt DESC, l.id DESC
             LIMIT 10
-        "));
+        ", [ListingAccess::now(), $campusId, $campusId]));
     }
 }

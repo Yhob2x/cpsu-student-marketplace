@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 
 import { Icon } from '@/components/icons';
+import { listingPhotoUrl } from '@/lib/listings/listing-photo-url';
 import type { Listing } from '@/types/listing';
 
 import { SellerAvatar } from './seller-avatar';
@@ -33,7 +34,7 @@ export function StoresInResults({ listings, query }: { listings: Listing[]; quer
             {products.map(listing => <Link key={listing.id} to={`/listings/${listing.id}`}
               aria-label={`View ${listing.title}`} className="stores-in-results__preview">
               {listing.images[0]
-                ? <img src={listing.images[0]} alt="" loading="lazy" decoding="async" />
+                ? <img src={listingPhotoUrl(listing.images[0], 'thumb')} alt="" loading="lazy" decoding="async" />
                 : <Icon name="tag" size={22} />}
             </Link>)}
           </div>

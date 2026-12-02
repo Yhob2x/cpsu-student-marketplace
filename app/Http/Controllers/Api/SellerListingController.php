@@ -11,6 +11,7 @@ use App\Models\ListingMedia;
 use App\Models\Notification;
 use App\Models\SavedListing;
 use App\Models\SellerProfile;
+use App\Services\DeletedListingMedia;
 use App\Services\ListingRules;
 use App\Services\MediaStorage;
 use App\Services\PhotoService;
@@ -27,6 +28,8 @@ use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Throwable;
+
+use function Illuminate\Support\defer;
 
 class SellerListingController extends Controller
 {
@@ -48,6 +51,7 @@ class SellerListingController extends Controller
         $stocks = ListingPresenter::stocks($rows->pluck('id')->all());
 
         return ApiResponse::json($rows->map(fn ($row) => $row->toArray() + [
+            'expired' => $row->status->value === 'published' && $row->isExpired(),
             'stockQuantity' => $stocks[$row->id]['stockQuantity'] ?? null,
             'reservedQuantity' => $stocks[$row->id]['reservedQuantity'] ?? null,
         ])->all(), 200, ['Cache-Control' => 'no-store']);
@@ -152,6 +156,7 @@ class SellerListingController extends Controller
             $data['status'] = $status;
             if ($type === 'service') {
                 $data['condition'] = null;
+                $data['expiresAt'] = null;
             }
             if ($setUnavailable) {
                 $data += ['availabilityState' => 'reserved', 'availability' => 'reserved'];
@@ -188,6 +193,13 @@ class SellerListingController extends Controller
                 if ($current === null) {
                     throw new ApiError(404, 'not_found');
                 }
+                if ($current->deletedAt !== null) {
+                    $photo = new ListingMedia(['mediaPath' => $safe['mediaPath'], 'mimeType' => $safe['mimeType'], 'position' => 0]);
+                    $photo->cleanupPending = true;
+                    $current->media()->save($photo);
+
+                    return null;
+                }
                 $this->assertCanAddPhoto($current);
 
                 // A new photo on an approved listing always needs a fresh campus review.
@@ -209,6 +221,10 @@ class SellerListingController extends Controller
         } catch (Throwable $error) {
             $this->media->deleteQuietly($safe['mediaPath']);
             throw $error;
+        }
+
+        if ($media === null) {
+            throw new ApiError(409, 'listing_deleted');
         }
 
         return ApiResponse::json(['id' => $media->id], 201);
@@ -379,32 +395,65 @@ class SellerListingController extends Controller
         return ApiResponse::json($updated->toArray());
     }
 
-    /** Soft deletion keeps media, reports, reviews, audit records and conversations. */
-    public function destroy(Request $request, string $id): Response
+    public function renew(Request $request, string $id): JsonResponse
+    {
+        ApiInput::emptyObject($request);
+        $userId = $this->userId($request);
+        $listingId = ApiInput::routeInt($id);
+
+        $listing = DB::transaction(function () use ($userId, $listingId) {
+            $current = Listing::query()->whereHas('seller', fn ($seller) => $seller->where('ownerUserId', $userId))
+                ->lockForUpdate()->find($listingId);
+            if ($current === null) {
+                throw new ApiError(404, 'not_found');
+            }
+            if ($current->deletedAt !== null) {
+                throw new ApiError(409, 'listing_deleted');
+            }
+            if ($current->type->value !== 'physical_product' || $current->status->value !== 'published'
+                || $current->availabilityState->value === 'sold') {
+                throw new ApiError(409, 'listing_not_renewable', 'Only published products that have not been sold can be renewed.');
+            }
+            if (! SellerProfile::query()->whereKey($current->sellerProfileId)->where('approvalStatus', 'approved')->exists()) {
+                throw new ApiError(403, 'no_approved_store');
+            }
+
+            $current->expiresAt = Listing::newProductExpiry();
+            $current->save();
+
+            return $current;
+        });
+
+        return ApiResponse::json([
+            'id' => $listing->id, 'status' => $listing->status->value,
+            'expiresAt' => ApiResponse::date($listing->expiresAt), 'expired' => false,
+        ]);
+    }
+
+    /** Retain the listing history and remove its photos. */
+    public function destroy(Request $request, string $id, DeletedListingMedia $cleanup): Response
     {
         $userId = $this->userId($request);
         $listing = $this->ownListing($userId, ApiInput::routeInt($id));
-        if ($listing->deletedAt !== null) {
-            return response()->noContent();
-        }
-        if ($listing->reservationTransactionId !== null) {
-            throw new ApiError(409, 'transaction_reservation_active');
-        }
-        if ((ListingPresenter::stocks([$listing->id])[$listing->id]['reservedQuantity'] ?? 0) > 0) {
-            throw new ApiError(409, 'transaction_reservation_active');
-        }
-
         DB::transaction(function () use ($listing, $userId) {
-            $updated = Listing::query()->whereKey($listing->id)->whereNull('deletedAt')->whereNull('reservationTransactionId')
-                ->update(['deletedAt' => ListingAccess::now()]);
-            if ($updated !== 1) {
-                throw new ApiError(409, 'listing_changed');
+            $stock = ListingInventory::query()->lockForUpdate()->find($listing->id);
+            $current = Listing::query()->lockForUpdate()->findOrFail($listing->id);
+            if ($current->deletedAt !== null) {
+                return;
             }
+            if ($current->reservationTransactionId !== null || ($stock?->reservedQuantity ?? 0) > 0) {
+                throw new ApiError(409, 'transaction_reservation_active');
+            }
+            $current->deletedAt = ListingAccess::now();
+            $current->save();
+            $current->media()->update(['cleanupPending' => true]);
             AuditLog::create([
-                'actorUserId' => $userId, 'action' => 'listing.soft_deleted', 'targetType' => 'listing', 'targetId' => $listing->id,
-                'metadata' => ['status' => $listing->status->value, 'availability' => $listing->availabilityState->value],
+                'actorUserId' => $userId, 'action' => 'listing.soft_deleted', 'targetType' => 'listing', 'targetId' => $current->id,
+                'metadata' => ['status' => $current->status->value, 'availability' => $current->availabilityState->value],
             ]);
-        });
+        }, 3);
+
+        defer(fn () => $cleanup->run($listing->id));
 
         return response()->noContent();
     }

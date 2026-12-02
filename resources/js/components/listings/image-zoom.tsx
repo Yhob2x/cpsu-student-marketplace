@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 
 import { Icon } from '@/components/icons';
 import { adjacentPhotoIndex, clampPhotoIndex } from '@/lib/listings/gallery-navigation';
+import { listingPhotoUrl } from '@/lib/listings/listing-photo-url';
 
 type Point = { x: number; y: number };
 type Offset = Point;
@@ -66,6 +67,7 @@ export function ImageZoomDialog({ photos, title, initialIndex, onClose, instantE
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState<Offset>({ x: 0, y: 0 });
   const [failed, setFailed] = useState<number[]>([]);
+  const [failedThumbnails, setFailedThumbnails] = useState<number[]>([]);
   const [motionPhase, setMotionPhase] = useState<'entering' | 'open' | 'exiting'>(() => instantEntry || (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'open' : 'entering');
   const scaleRef = useRef(1);
   const offsetRef = useRef<Offset>({ x: 0, y: 0 });
@@ -319,10 +321,10 @@ export function ImageZoomDialog({ photos, title, initialIndex, onClose, instantE
         {photos.map((photo, photoIndex) => <button type="button" key={`${photo}-${photoIndex}`}
           className="image-zoom-thumb" aria-label={`Show photo ${photoIndex + 1} of ${photos.length}`}
           aria-pressed={index === photoIndex} onClick={() => showPhoto(photoIndex, true)}>
-          {failed.includes(photoIndex)
+            {failedThumbnails.includes(photoIndex)
             ? <span className="image-zoom-thumb-failed"><Icon name="tag" size={17}/></span>
-            : <img src={photo} alt="" loading="lazy" decoding="async" draggable={false}
-                onError={() => setFailed(values => values.includes(photoIndex) ? values : [...values, photoIndex])} />}
+              : <img src={listingPhotoUrl(photo, 'thumb')} alt="" loading="lazy" decoding="async" draggable={false}
+                  onError={() => setFailedThumbnails(values => [...values, photoIndex])} />}
         </button>)}
       </div>}
       <p className="image-zoom-help">Scroll, pinch or double-tap to zoom. Drag to explore; swipe to change photos.</p>

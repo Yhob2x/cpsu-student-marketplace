@@ -68,11 +68,31 @@ class PhotoService
         };
     }
 
-    private function post(string $path, string $bytes): Response
+    /** Returns false when the service confirms the original is already smaller. */
+    public function variant(string $original, string $size): string|false|null
+    {
+        try {
+            $response = $this->post('/variant?'.http_build_query(['size' => $size]), $original, timeout: 4);
+        } catch (ConnectionException) {
+            return null;
+        }
+
+        if ($response->noContent()) {
+            return false;
+        }
+
+        $bytes = $response->body();
+
+        return $response->ok() && $response->header('Content-Type') === 'image/webp'
+            && strlen($bytes) < strlen($original) && substr($bytes, 0, 4) === 'RIFF' && substr($bytes, 8, 4) === 'WEBP'
+            ? $bytes : null;
+    }
+
+    private function post(string $path, string $bytes, int $timeout = 90): Response
     {
         return Http::withHeaders(['X-Photo-Service-Token' => (string) config('marketplace.photo_service.token')])
             ->connectTimeout(3)
-            ->timeout(90)
+            ->timeout($timeout)
             ->withBody($bytes, 'application/octet-stream')
             ->post(rtrim((string) config('marketplace.photo_service.url'), '/').$path);
     }

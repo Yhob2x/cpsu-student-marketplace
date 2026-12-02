@@ -3,6 +3,7 @@
 namespace App\Services\Analytics;
 
 use App\Support\AnalyticsRange;
+use App\Support\ListingAccess;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -140,7 +141,7 @@ final class SellerAnalytics
         $rows = DB::table('Listing as li')->leftJoin('ListingInventory as inv', 'inv.listingId', '=', 'li.id')
             ->leftJoin('ListingViewCounter as vc', 'vc.listingId', '=', 'li.id')
             ->where('li.sellerProfileId', $storeId)->whereNull('li.deletedAt')
-            ->get(['li.id', 'li.title', 'li.type', 'li.status', 'li.availabilityState', 'li.price', 'inv.availableQuantity', 'vc.viewCount']);
+            ->get(['li.id', 'li.title', 'li.type', 'li.status', 'li.availabilityState', 'li.expiresAt', 'li.price', 'inv.availableQuantity', 'vc.viewCount']);
         if ($rows->isEmpty()) {
             return [];
         }
@@ -155,19 +156,21 @@ final class SellerAnalytics
         $completed = $this->completions($from, $to)->where('t.sellerUserId', $sellerUserId)
             ->selectRaw('t.listingId, COUNT(*) AS n, SUM(t.price) AS sales')->groupBy('t.listingId')->get()->keyBy('listingId');
 
-        $out = $rows->map(function ($row) use ($inquiries, $orders, $saves, $likes, $views, $completed) {
+        $now = ListingAccess::now();
+        $out = $rows->map(function ($row) use ($inquiries, $orders, $saves, $likes, $views, $completed, $now) {
             $stock = $row->availableQuantity === null ? null : (int) $row->availableQuantity;
             $done = $completed[$row->id] ?? null;
+            $status = $row->status === 'published' && $row->expiresAt !== null && $row->expiresAt <= $now ? 'expired' : $row->status;
 
             return [
                 'id' => (int) $row->id,
                 'title' => $row->title,
                 'type' => $row->type,
-                'status' => $row->status,
+                'status' => $status,
                 'availabilityState' => $row->availabilityState,
                 'price' => round((float) $row->price, 2),
                 'stock' => $stock,
-                'lowStock' => $row->type === 'physical_product' && $row->status === 'published' && $stock !== null && $stock <= self::LOW_STOCK_THRESHOLD,
+                'lowStock' => $row->type === 'physical_product' && $status === 'published' && $stock !== null && $stock <= self::LOW_STOCK_THRESHOLD,
                 'views' => (int) ($views[$row->id] ?? 0),
                 'totalViews' => (int) ($row->viewCount ?? 0),
                 'inquiries' => (int) ($inquiries[$row->id] ?? 0),

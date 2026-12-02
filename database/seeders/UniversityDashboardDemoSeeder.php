@@ -169,6 +169,7 @@ class UniversityDashboardDemoSeeder extends Seeder
                         },
                         'handoffNote' => 'Meet at the campus library entrance.',
                         'status' => 'published',
+                        'expiresAt' => $type === 'physical_product' ? Listing::newProductExpiry() : null,
                         'createdAt' => $createdAt,
                         'updatedAt' => $createdAt->addHours(2),
                     ]);

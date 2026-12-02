@@ -12,9 +12,12 @@ class ListingStock
 {
     public function hold(int $listingId): void
     {
-        $this->stockOrFail($listingId);
-        $live = fn () => Listing::query()->whereKey($listingId)->where('status', 'published')->whereNull('deletedAt')->where('availabilityState', 'available');
-        if (! $live()->exists()) {
+        if (ListingInventory::query()->lockForUpdate()->find($listingId) === null) {
+            throw new ApiError(409, 'stock_record_missing');
+        }
+        $listing = Listing::query()->lockForUpdate()->find($listingId);
+        if ($listing === null || $listing->status->value !== 'published' || $listing->deletedAt !== null
+            || $listing->availabilityState->value !== 'available' || $listing->isExpired()) {
             throw new ApiError(409, 'listing_unavailable');
         }
 
@@ -26,9 +29,8 @@ class ListingStock
             throw new ApiError(409, 'out_of_stock');
         }
 
-        if (ListingInventory::query()->findOrFail($listingId)->availableQuantity === 0
-            && $live()->update(['availabilityState' => 'reserved', 'availability' => 'reserved']) !== 1) {
-            throw new ApiError(409, 'listing_unavailable');
+        if (ListingInventory::query()->findOrFail($listingId)->availableQuantity === 0) {
+            $listing->update(['availabilityState' => 'reserved', 'availability' => 'reserved']);
         }
     }
 

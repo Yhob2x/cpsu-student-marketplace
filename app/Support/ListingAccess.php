@@ -58,11 +58,16 @@ final class ListingAccess
         return $sellerType === null ? $stores : $stores->where('visible_store.sellerType', $sellerType);
     }
 
-    public static function publicListing(Builder $query): Builder
+    public static function publishedListing(Builder $query): Builder
     {
         return $query->where('status', 'published')
             ->whereNull('deletedAt')
-            ->whereIn('Listing.sellerProfileId', self::visibleStoreIds());
+            ->where(fn ($term) => $term->whereNull('expiresAt')->orWhere('expiresAt', '>', self::now()));
+    }
+
+    public static function publicListing(Builder $query, ?string $sellerType = null): Builder
+    {
+        return self::publishedListing($query)->whereIn('Listing.sellerProfileId', self::visibleStoreIds($sellerType));
     }
 
     public static function availablePublicListing(Builder $query): Builder

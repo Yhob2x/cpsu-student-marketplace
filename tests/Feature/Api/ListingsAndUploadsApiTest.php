@@ -13,6 +13,7 @@ use App\Models\SellerProfile;
 use App\Models\User;
 use App\Models\UserRole;
 use App\Services\AccessTokens;
+use App\Services\MediaStorage;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\UploadedFile;
@@ -47,7 +48,7 @@ class ListingsAndUploadsApiTest extends TestCase
         }
 
         DB::statement('SET FOREIGN_KEY_CHECKS=0');
-        foreach (['ListingAppreciation', 'ListingViewDedup', 'ListingViewCounter', 'StoreFollow', 'ListingMedia', 'ListingInventory', 'AuditLog', 'Notification', 'SavedListing', 'Listing', 'SellerProfile', 'Affiliation', 'UserRole', 'Session', 'User', 'Category', 'Campus'] as $table) {
+        foreach (['ListingAppreciation', 'ListingViewDedup', 'ListingViewCounter', 'StoreFollow', 'ListingReview', 'ListingMedia', 'ListingInventory', 'AuditLog', 'Notification', 'SavedListing', 'Listing', 'SellerProfile', 'Affiliation', 'UserRole', 'Session', 'User', 'Category', 'Campus'] as $table) {
             DB::table($table)->truncate();
         }
         DB::statement('SET FOREIGN_KEY_CHECKS=1');
@@ -124,6 +125,30 @@ class ListingsAndUploadsApiTest extends TestCase
         return array_values(array_diff(scandir($this->uploads), ['.', '..']));
     }
 
+    public function test_home_listing_feeds_filter_by_store_campus_before_limiting_results(): void
+    {
+        $local = $this->listing();
+        $otherCampus = Campus::create(['code' => 'OTHER', 'name' => 'Other Campus', 'active' => true]);
+        $otherSeller = $this->student('other-seller@example.test');
+        Affiliation::where('userId', $otherSeller->id)->update(['campusId' => $otherCampus->id]);
+        $otherStore = $this->store->replicate()->fill(['ownerUserId' => $otherSeller->id, 'campusId' => $otherCampus->id]);
+        $otherStore->save();
+
+        DB::table('ListingViewCounter')->insert(['listingId' => $local->id, 'viewCount' => 1]);
+        for ($i = 0; $i < 24; $i++) {
+            $other = $local->replicate()->fill(['sellerProfileId' => $otherStore->id, 'campusId' => $otherCampus->id]);
+            $other->save();
+            DB::table('ListingViewCounter')->insert(['listingId' => $other->id, 'viewCount' => 100]);
+        }
+
+        foreach (['popular', 'fresh'] as $feed) {
+            $path = "/api/v1/listings/{$feed}";
+            $this->getJson($path)->assertOk()->assertJsonPath('items.0.campus.id', $otherCampus->id);
+            $this->getJson("{$path}?campusId={$this->campus->id}")
+                ->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $local->id);
+        }
+    }
+
     public function test_unpublished_listings_are_visible_only_to_owner_and_campus_reviewer(): void
     {
         $draft = $this->listing('draft');
@@ -177,6 +202,150 @@ class ListingsAndUploadsApiTest extends TestCase
         $this->get("/api/v1/media/{$media->id}")->assertNotFound();
     }
 
+    public function test_drive_cache_serves_repeat_reads_but_rechecks_current_listing_visibility(): void
+    {
+        $listing = $this->listing();
+        $fileId = 'drive-cache-fixture';
+        $media = ListingMedia::create(['listingId' => $listing->id, 'mediaPath' => 'gdrive:'.$fileId, 'mimeType' => 'image/webp', 'position' => 0]);
+        $this->fakeDrivePhoto($fileId);
+        $url = "/api/v1/media/{$media->id}";
+
+        $this->get($url)->assertOk()->assertContent(self::WEBP);
+        $this->get($url)->assertOk()->assertContent(self::WEBP);
+        $listing->update(['status' => 'draft']);
+        $this->get($url)->assertNotFound();
+        $this->as($this->buyer)->get($url)->assertNotFound();
+        $ownerResponse = $this->as($this->seller)->get($url)->assertOk()->assertContent(self::WEBP);
+        $this->assertStringContainsString('no-store', $ownerResponse->headers->get('Cache-Control'));
+        $listing->update(['deletedAt' => now()]);
+        $this->withHeaders(['Authorization' => ''])->get($url)->assertNotFound();
+
+        Http::assertSentCount(2); // One OAuth exchange and one Drive download.
+    }
+
+    public function test_drive_cache_expires_and_retries_transient_failures(): void
+    {
+        $fileId = 'drive-retry-fixture';
+        $media = ListingMedia::create(['listingId' => $this->listing()->id, 'mediaPath' => 'gdrive:'.$fileId, 'mimeType' => 'image/webp', 'position' => 0]);
+        $this->fakeDrivePhoto($fileId, Http::sequence()->pushStatus(503)->push(self::WEBP)->pushStatus(404));
+        $url = "/api/v1/media/{$media->id}";
+
+        $this->get($url)->assertStatus(503);
+        $this->get($url)->assertOk()->assertContent(self::WEBP);
+        $this->get($url)->assertOk()->assertContent(self::WEBP);
+        $this->travel(61)->minutes();
+        $this->get($url)->assertStatus(503);
+    }
+
+    public function test_drive_listing_variants_share_an_original_and_do_not_bypass_visibility(): void
+    {
+        $listing = $this->listing();
+        $fileId = 'drive-variant-fixture';
+        $media = ListingMedia::create(['listingId' => $listing->id, 'mediaPath' => 'gdrive:'.$fileId, 'mimeType' => 'image/webp', 'position' => 0]);
+        $original = self::WEBP.str_repeat('x', 270_000);
+        $thumb = self::WEBP.'thumb';
+        $detail = self::WEBP.'detail';
+        $this->fakeDrivePhoto($fileId, Http::response($original), [
+            'photo.test/variant?size=thumb' => Http::response($thumb, 200, ['Content-Type' => 'image/webp']),
+            'photo.test/variant?size=detail' => Http::response($detail, 200, ['Content-Type' => 'image/webp']),
+        ]);
+        $url = "/api/v1/media/{$media->id}";
+
+        $this->get($url.'?size=thumb')->assertOk()->assertContent($thumb);
+        $this->get($url.'?size=thumb')->assertOk()->assertContent($thumb);
+        $this->get($url.'?size=detail')->assertOk()->assertContent($detail);
+        $this->get($url)->assertOk()->assertContent($original);
+        $this->get($url.'?size[]=thumb')->assertOk()->assertContent($original);
+        $listing->update(['status' => 'draft']);
+        $this->get($url.'?size=thumb')->assertNotFound();
+
+        Http::assertSentCount(4); // OAuth, Drive, thumbnail, and detail.
+    }
+
+    public function test_drive_variant_falls_back_to_the_original_and_can_retry(): void
+    {
+        $fileId = 'drive-variant-retry';
+        $media = ListingMedia::create(['listingId' => $this->listing()->id, 'mediaPath' => 'gdrive:'.$fileId, 'mimeType' => 'image/webp', 'position' => 0]);
+        $original = self::WEBP.str_repeat('x', 90_000);
+        $this->fakeDrivePhoto($fileId, Http::response($original), [
+            'photo.test/variant?size=thumb' => Http::sequence()->pushStatus(503)->push(self::WEBP, 200, ['Content-Type' => 'image/webp']),
+        ]);
+        $url = "/api/v1/media/{$media->id}?size=thumb";
+
+        $this->get($url)->assertOk()->assertContent($original);
+        $this->get($url)->assertOk()->assertContent(self::WEBP);
+        $this->get($url)->assertOk()->assertContent(self::WEBP);
+        Http::assertSentCount(4);
+    }
+
+    public function test_drive_variant_does_not_retry_an_intentional_no_resize_result(): void
+    {
+        $fileId = 'drive-no-resize-fixture';
+        $media = ListingMedia::create(['listingId' => $this->listing()->id, 'mediaPath' => 'gdrive:'.$fileId, 'mimeType' => 'image/webp', 'position' => 0]);
+        $original = self::WEBP.str_repeat('x', 90_000);
+        $this->fakeDrivePhoto($fileId, Http::response($original), [
+            'photo.test/variant?size=thumb' => Http::response('', 204),
+        ]);
+        $url = "/api/v1/media/{$media->id}?size=thumb";
+
+        $this->get($url)->assertOk()->assertContent($original);
+        $this->get($url)->assertOk()->assertContent($original);
+        Http::assertSentCount(3);
+    }
+
+    public function test_pruning_removes_expired_copies_and_preserves_fresh_copies_and_uploads(): void
+    {
+        $root = $this->uploads.DIRECTORY_SEPARATOR.'drive-cache';
+        $shard = $root.DIRECTORY_SEPARATOR.'ab'.DIRECTORY_SEPARATOR.'cd';
+        mkdir($shard, 0700, true);
+        $expired = $shard.DIRECTORY_SEPARATOR.str_repeat('a', 40);
+        $fresh = $shard.DIRECTORY_SEPARATOR.str_repeat('b', 40);
+        foreach ([$expired, $fresh] as $path) {
+            file_put_contents($path, self::WEBP);
+        }
+        touch($expired, time() - 3700);
+        $upload = $this->photo($this->listing());
+        config(['cache.stores.drive_media.path' => $root]);
+
+        $this->artisan('marketplace:prune-drive-media-cache')->assertSuccessful();
+
+        $this->assertFileDoesNotExist($expired);
+        $this->assertFileExists($fresh);
+        $this->assertFileExists(app(MediaStorage::class)->localFile($upload->mediaPath));
+    }
+
+    public function test_drive_derivative_does_not_outlive_the_download_it_was_generated_from(): void
+    {
+        $fileId = 'drive-variant-expiry';
+        $media = ListingMedia::create(['listingId' => $this->listing()->id, 'mediaPath' => 'gdrive:'.$fileId, 'mimeType' => 'image/webp', 'position' => 0]);
+        $original = self::WEBP.str_repeat('x', 90_000);
+        $this->fakeDrivePhoto($fileId, Http::sequence()->push($original)->pushStatus(404), [
+            'photo.test/variant?size=thumb' => Http::response(self::WEBP, 200, ['Content-Type' => 'image/webp']),
+        ]);
+        $url = "/api/v1/media/{$media->id}";
+
+        $this->get($url)->assertOk()->assertContent($original);
+        $this->travel(50)->minutes();
+        $this->get($url.'?size=thumb')->assertOk()->assertContent(self::WEBP);
+        $this->travel(11)->minutes();
+        $this->get($url.'?size=thumb')->assertStatus(503);
+    }
+
+    private function fakeDrivePhoto(string $fileId, mixed $response = null, array $additional = []): void
+    {
+        config([
+            'cache.stores.drive_media.path' => $this->uploads.DIRECTORY_SEPARATOR.'drive-cache',
+            'marketplace.google_drive.client_id' => 'test-client',
+            'marketplace.google_drive.client_secret' => 'test-secret',
+            'marketplace.google_drive.refresh_token' => 'test-refresh',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['access_token' => 'test-access', 'expires_in' => 3600]),
+            "www.googleapis.com/drive/v3/files/{$fileId}?alt=media" => $response ?? Http::response(self::WEBP),
+        ] + $additional);
+    }
+
     public function test_seller_routes_require_a_student_owner(): void
     {
         $listing = $this->listing();
@@ -194,6 +363,90 @@ class ListingsAndUploadsApiTest extends TestCase
     public function test_seller_without_a_store_receives_json_null(): void
     {
         $this->as($this->buyer)->get('/api/v1/seller/store')->assertOk()->assertContent('null');
+    }
+
+    public function test_approved_product_expires_after_30_days_and_its_owner_can_renew_it(): void
+    {
+        $this->freezeSecond();
+        $listing = $this->listing('pending_review');
+        $photo = $this->photo($listing);
+        $reviewer = $this->student('reviewer@example.test');
+        UserRole::create(['userId' => $reviewer->id, 'role' => 'campus_reviewer', 'campusId' => $this->campus->id]);
+        $this->as($reviewer)->postJson("/api/v1/admin/listings/{$listing->id}/decision", [
+            'decision' => 'approved', 'reason' => 'Approved for publication.', 'photosReviewed' => true,
+        ])->assertOk();
+        $this->assertEquals(now()->addDays(30), $listing->fresh()->expiresAt);
+
+        $this->as($this->buyer)->getJson("/api/v1/seller-profiles/{$this->store->id}")->assertOk()->assertJsonCount(1, 'listings');
+        $this->travel(30)->days();
+        $details = "/api/v1/listings/{$listing->id}";
+        $renew = "/api/v1/seller/listings/{$listing->id}/renew";
+        $this->as($this->buyer)->getJson('/api/v1/listings')->assertOk()->assertJsonPath('total', 0);
+        $this->getJson('/api/v1/listings/fresh')->assertOk()->assertJsonCount(0, 'items');
+        $this->getJson("/api/v1/seller-profiles/{$this->store->id}")->assertOk()->assertJsonCount(0, 'listings');
+        $this->getJson($details)->assertNotFound();
+        $this->get("/api/v1/media/{$photo->id}")->assertNotFound();
+        $this->postJson('/api/v1/transactions', ['listingId' => $listing->id])->assertNotFound();
+        $this->post($renew)->assertNotFound();
+
+        $this->as($this->seller)->getJson('/api/v1/seller/listings')->assertOk()->assertJsonPath('0.expired', true);
+        $this->get("/api/v1/media/{$photo->id}")->assertOk();
+        $this->post($renew)->assertOk()->assertJsonPath('status', 'published');
+        $this->assertEquals(now()->addDays(30), $listing->fresh()->expiresAt);
+        $this->as($this->buyer)->getJson($details)->assertOk();
+        $this->get("/api/v1/media/{$photo->id}")->assertOk();
+        $this->getJson("/api/v1/seller-profiles/{$this->store->id}")->assertOk()->assertJsonCount(1, 'listings');
+    }
+
+    public function test_deleting_listing_removes_its_photos_and_retries_drive_failures(): void
+    {
+        $listing = $this->listing();
+        $local = $this->photo($listing);
+        $fileId = 'deleted-listing-drive-file';
+        $drive = ListingMedia::create(['listingId' => $listing->id, 'mediaPath' => 'gdrive:'.$fileId, 'mimeType' => 'image/webp', 'position' => 1]);
+        $this->fakeDrivePhoto($fileId, additional: [
+            "www.googleapis.com/drive/v3/files/{$fileId}" => Http::sequence()->pushStatus(503)->pushStatus(204),
+        ]);
+
+        $url = "/api/v1/seller/listings/{$listing->id}";
+        $this->as($this->seller)->deleteJson($url)->assertNoContent();
+        $this->assertNotNull($listing->fresh()->deletedAt);
+        $this->assertNull($local->fresh());
+        $this->assertFileDoesNotExist($this->uploads.DIRECTORY_SEPARATOR.$local->mediaPath);
+        $this->assertNotNull($drive->fresh());
+        $this->get("/api/v1/media/{$drive->id}")->assertNotFound();
+
+        $this->artisan('marketplace:cleanup-deleted-listing-media')->assertSuccessful();
+        $this->assertNull($drive->fresh());
+        $this->deleteJson($url)->assertNoContent();
+        $this->post("{$url}/renew")->assertConflict()->assertJsonPath('error.code', 'listing_deleted');
+        Http::assertSent(fn ($request) => $request->method() === 'DELETE'
+            && $request->url() === "https://www.googleapis.com/drive/v3/files/{$fileId}");
+    }
+
+    public function test_upload_finishing_after_listing_deletion_is_queued_for_cleanup(): void
+    {
+        $listing = $this->listing();
+        $fileId = 'late-listing-photo-drive-file';
+        config([
+            'marketplace.media_storage' => 'google_drive',
+            'marketplace.google_drive.folder_id' => 'test-listing-photo-folder',
+        ]);
+        $this->fakeDrivePhoto($fileId, additional: [
+            'photo.test/sanitize*' => Http::response(self::WEBP, 200, ['Content-Type' => 'image/webp']),
+            'www.googleapis.com/upload/drive/v3/files*' => function () use ($listing, $fileId) {
+                Listing::query()->whereKey($listing->id)->update(['deletedAt' => now()->format('Y-m-d H:i:s.v')]);
+
+                return Http::response(['id' => $fileId, 'md5Checksum' => md5(self::WEBP), 'size' => strlen(self::WEBP)]);
+            },
+            "www.googleapis.com/drive/v3/files/{$fileId}" => Http::response(null, 204),
+        ]);
+
+        $this->as($this->seller)->post("/api/v1/seller/listings/{$listing->id}/media", ['image' => $this->image()])
+            ->assertConflict()->assertJsonPath('error.code', 'listing_deleted');
+        $this->assertDatabaseHas('ListingMedia', ['listingId' => $listing->id, 'cleanupPending' => true]);
+        $this->artisan('marketplace:cleanup-deleted-listing-media')->assertSuccessful();
+        $this->assertDatabaseMissing('ListingMedia', ['listingId' => $listing->id]);
     }
 
     public function test_unchanged_conditional_update_is_not_reported_as_a_conflict(): void

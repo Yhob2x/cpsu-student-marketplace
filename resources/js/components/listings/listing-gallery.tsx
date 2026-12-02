@@ -3,6 +3,7 @@ import type { KeyboardEvent, ReactNode, UIEvent } from 'react';
 
 import { Icon } from '@/components/icons';
 import { adjacentPhotoIndex, clampPhotoIndex, photoIndexFromScroll } from '@/lib/listings/gallery-navigation';
+import { listingPhotoUrl } from '@/lib/listings/listing-photo-url';
 
 import { ImageZoomDialog } from './image-zoom';
 import { useMouseDragToScroll } from './mobile-browse-controls';
@@ -20,6 +21,7 @@ export function ListingGallery({ photos, title, saveControl }: ListingGalleryPro
   const thumbnailMouseDrag = useMouseDragToScroll(thumbnailsViewport, true);
   const [activeIndex, setActiveIndex] = useState(0);
   const [failedPhotos, setFailedPhotos] = useState<number[]>([]);
+  const [failedThumbnails, setFailedThumbnails] = useState<number[]>([]);
   const [zoomIndex, setZoomIndex] = useState<number | null>(null);
   const [instantZoomEntry, setInstantZoomEntry] = useState(false);
   const total = photos.length;
@@ -80,8 +82,8 @@ export function ListingGallery({ photos, title, saveControl }: ListingGalleryPro
                 ? <div className="product-gallery-failed"><Icon name="tag" size={28}/><span>Photo unavailable</span></div>
                 : <button type="button" className="product-gallery-photo-button"
                     aria-label={`Enlarge photo ${index + 1} of ${total}: ${title}`} onClick={event => { setInstantZoomEntry(event.detail === 0); setZoomIndex(index); }}>
-                    <img src={photo} alt={`Photo ${index + 1} of ${total}: ${title}`}
-                      loading={index === 0 ? 'eager' : 'lazy'} decoding="async" draggable={false}
+                    <img src={listingPhotoUrl(photo, 'detail')} alt={`Photo ${index + 1} of ${total}: ${title}`}
+                      loading={index === 0 ? 'eager' : 'lazy'} {...(index === 0 ? { fetchpriority: 'high' } : {})} decoding="async" draggable={false}
                       onError={() => setFailedPhotos(previous => previous.includes(index) ? previous : [...previous, index])} />
                   </button>}
             </div>)}
@@ -116,10 +118,10 @@ export function ListingGallery({ photos, title, saveControl }: ListingGalleryPro
           type="button" key={`thumb-${photo}-${index}`} className="product-gallery-thumb"
           aria-label={`Show photo ${index + 1} of ${total}`}
           aria-pressed={activeIndex === index} onClick={() => goTo(index)}>
-          {failedPhotos.includes(index)
+          {failedThumbnails.includes(index)
             ? <span className="product-gallery-thumb-empty"><Icon name="tag" size={18}/></span>
-            : <img src={photo} alt="" loading="lazy" decoding="async" draggable={false}
-                onError={() => setFailedPhotos(previous => previous.includes(index) ? previous : [...previous, index])} />}
+            : <img src={listingPhotoUrl(photo, 'thumb')} alt="" loading="lazy" decoding="async" draggable={false}
+                onError={() => setFailedThumbnails(previous => [...previous, index])} />}
         </button>)}
       </div>
       <span className="sr-only" role="status">Photo {activeIndex + 1} of {total}</span>

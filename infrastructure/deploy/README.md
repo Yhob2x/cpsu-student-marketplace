@@ -27,11 +27,17 @@ bun install --frozen-lockfile
 bun run build
 (cd photo-service && bun install --frozen-lockfile)
 
-php artisan migrate --force   # on an existing database this only records the baseline
+php artisan migrate --force
 php artisan optimize           # caches config, routes and events
 ```
 
 Restart PHP-FPM and the photo service after each release. Run `php artisan optimize:clear` before editing `.env`, then cache again.
+
+Run Laravel's scheduler every minute so failed listing photo deletions are retried. Install this entry in the `marketplace` user's crontab.
+
+```cron
+* * * * * cd /var/www/cpsu-marketplace && /usr/bin/php artisan schedule:run
+```
 
 ## Production `.env`
 

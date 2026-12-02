@@ -9,12 +9,14 @@ use App\Models\Category;
 use App\Models\GuidelineContent;
 use App\Models\HomePageContent;
 use App\Services\MediaStorage;
+use App\Services\PhotoService;
 use App\Support\ApiError;
 use App\Support\ApiInput;
 use App\Support\ApiResponse;
 use App\Support\ManagedContent;
 use App\Support\PublicReadCache;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class CatalogController extends Controller
@@ -55,11 +57,14 @@ class CatalogController extends Controller
         $view = $published !== null
             ? ManagedContent::publicHomePage($published, $row->publishedRevision)
             : ManagedContent::publicHomePage(ManagedContent::defaultHomePage(), 0);
+        if ($view['images']['hero'] !== null) {
+            $view['images']['hero'] .= '&size=detail';
+        }
 
         return ApiResponse::json($view, 200, ['Cache-Control' => 'no-store']);
     }
 
-    public function homeImage(string $slot, MediaStorage $media): Response
+    public function homeImage(Request $request, string $slot, MediaStorage $media, PhotoService $photos): Response
     {
         if (! in_array($slot, ManagedContent::IMAGE_SLOTS, true)) {
             throw ApiInput::invalid('slot', 'Invalid enum value', 'invalid_enum_value');
@@ -72,6 +77,8 @@ class CatalogController extends Controller
             throw new ApiError(404, 'not_found');
         }
 
-        return $media->response($mediaPath, 'image/webp');
+        $size = $slot === 'hero' && $request->query('size') === 'detail' ? 'detail' : null;
+
+        return $media->response($mediaPath, 'image/webp', $size, $photos->variant(...));
     }
 }

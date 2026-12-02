@@ -9,7 +9,7 @@ const photoBytes = Buffer.from(
 test('Explore keeps an existing listing photo mounted when sorting refreshes results', async ({ page }) => {
   await mockMarketplace(page);
   let photoRequests = 0;
-  await page.route('**/api/v1/media/777', async route => {
+  await page.route('**/api/v1/media/777?size=thumb', async route => {
     photoRequests++;
     await route.fulfill({
       status: 200, contentType: 'image/png', body: photoBytes,

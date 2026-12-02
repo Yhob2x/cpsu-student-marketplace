@@ -98,7 +98,11 @@ class AdminReviewController extends Controller
 
         // Publish, review, audit and follower notices commit together.
         Tx::serializable(function () use ($listing, $user, $decision, $reason, $policy, $status) {
-            $changed = $this->campusScope(Listing::query()->whereKey($listing->id), $user)->where('status', 'pending_review')->whereNull('deletedAt')->update(['status' => $status]);
+            $changes = ['status' => $status];
+            if ($decision === 'approved' && $listing->type->value === 'physical_product' && $listing->expiresAt === null) {
+                $changes['expiresAt'] = Listing::newProductExpiry();
+            }
+            $changed = $this->campusScope(Listing::query()->whereKey($listing->id), $user)->where('status', 'pending_review')->whereNull('deletedAt')->update($changes);
             if ($changed !== 1) {
                 throw new ApiError(409, 'not_pending');
             }
@@ -233,7 +237,8 @@ class AdminReviewController extends Controller
         $campusIds = Permissions::reviewCampusIds($request->attributes->get('authUser'));
         $campuses = Campus::query()->where('active', true)->when($campusIds !== 'all', fn ($query) => $query->whereIn('id', $campusIds))->orderBy('id')->get();
         $activeSeller = fn ($seller) => $seller->where('approvalStatus', 'approved')->whereHas('owner', fn ($owner) => $owner->where('status', 'active'));
-        $live = fn (int $campusId) => Listing::query()->where('campusId', $campusId)->where('status', 'published')->whereNull('deletedAt')->where('availabilityState', 'available')->whereHas('seller', $activeSeller);
+        $live = fn (int $campusId) => ListingAccess::publishedListing(Listing::query()->where('campusId', $campusId))
+            ->where('availabilityState', 'available')->whereHas('seller', $activeSeller);
 
         $out = [];
         foreach ($campuses as $campus) {

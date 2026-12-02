@@ -15,6 +15,8 @@ class ListingMedia extends MarketplaceModel
 
     protected $fillable = ['listingId', 'mediaPath', 'mimeType', 'position'];
 
+    protected $hidden = ['cleanupPending'];
+
     protected function casts(): array
     {
         return [

@@ -15,9 +15,21 @@
   <title>CPSU Student Marketplace &amp; Services</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   @viteReactRefresh
   @vite('resources/js/app.tsx')
+  @unless (Vite::isRunningHot())
+    @php
+      $initialRoute = match (true) {
+          request()->is('explore') => 'resources/js/pages/explore.tsx',
+          request()->is('listings/*') => 'resources/js/pages/listings/show.tsx',
+          request()->is('store/*', 'stores/*') => 'resources/js/pages/stores/show.tsx',
+          default => null,
+      };
+    @endphp
+    @if ($initialRoute)
+      <link rel="modulepreload" href="{{ Vite::asset($initialRoute) }}" />
+    @endif
+  @endunless
 </head>
 <body><div id="root"></div></body>
 </html>

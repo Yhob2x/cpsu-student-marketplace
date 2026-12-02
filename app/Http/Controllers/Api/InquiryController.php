@@ -175,7 +175,7 @@ class InquiryController extends Controller
 
         $listing = $thread->listing;
         $other = $thread->buyerUserId === $userId ? $thread->seller->ownerUserId : $thread->buyerUserId;
-        $visible = $listing->status->value === 'published' && $listing->deletedAt === null
+        $visible = $listing->status->value === 'published' && $listing->deletedAt === null && ! $listing->isExpired()
             && $thread->seller->approvalStatus->value === 'approved' && $thread->seller->owner->status->value === 'active';
         $lead = $visible ? $listing->media->sortBy([['position', 'asc'], ['id', 'asc']])->first() : null;
         $open = $thread->status->value === 'open';
@@ -381,7 +381,7 @@ class InquiryController extends Controller
         $thread = $this->participantThreads($userId)->whereKey($id)->with([
             'seller.owner:id,displayName,status',
             'buyer:id,displayName',
-            'listing:id,title,type,price,priceBasis,condition,availabilityState,status,deletedAt',
+            'listing:id,title,type,price,priceBasis,condition,availabilityState,status,deletedAt,expiresAt',
             'listing.media:id,listingId,position',
         ])->first();
         if ($thread === null) {

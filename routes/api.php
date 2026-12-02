@@ -128,6 +128,7 @@ Route::prefix('v1')
                 Route::post('listings/{id}/media', [SellerListingController::class, 'addMedia']);
                 Route::patch('listings/{id}/media/cover', [SellerListingController::class, 'setCover']);
                 Route::post('listings/{id}/submit', [SellerListingController::class, 'submit']);
+                Route::post('listings/{id}/renew', [SellerListingController::class, 'renew']);
                 Route::patch('listings/{id}/availability', [SellerListingController::class, 'availability']);
             });
 

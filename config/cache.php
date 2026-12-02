@@ -52,6 +52,11 @@ return [
             'lock_path' => storage_path('framework/cache/data'),
         ],
 
+        'drive_media' => [
+            'driver' => 'file',
+            'path' => storage_path('app/private/drive-media-cache'),
+        ],
+
         'memcached' => [
             'driver' => 'memcached',
             'persistent_id' => env('MEMCACHED_PERSISTENT_ID'),

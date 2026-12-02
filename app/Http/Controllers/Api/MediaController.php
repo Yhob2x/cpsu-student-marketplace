@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ListingMedia;
 use App\Models\SellerProfile;
 use App\Services\MediaStorage;
+use App\Services\PhotoService;
 use App\Support\ApiError;
 use App\Support\ApiInput;
 use App\Support\ListingAccess;
@@ -39,10 +40,11 @@ class MediaController extends Controller
         return $this->media->response($seller->avatarPath, 'image/webp');
     }
 
-    public function listingMedia(Request $request, string $id): Response
+    public function listingMedia(Request $request, string $id, PhotoService $photos): Response
     {
         $user = $request->attributes->get('authUser');
         $item = ListingMedia::query()->whereKey(ApiInput::routeInt($id))
+            ->where('cleanupPending', false)
             ->whereHas('listing', fn ($listing) => ListingAccess::visibleRows($listing, $user))
             ->with('listing.seller:id,ownerUserId,approvalStatus', 'listing.seller.owner:id,status')
             ->first();
@@ -52,7 +54,7 @@ class MediaController extends Controller
 
         $listing = $item->listing;
         $campuses = $user !== null ? Permissions::reviewCampusIds($user) : [];
-        $public = $listing->status->value === 'published' && $listing->deletedAt === null
+        $public = $listing->status->value === 'published' && $listing->deletedAt === null && ! $listing->isExpired()
             && $listing->seller->approvalStatus->value === 'approved' && $listing->seller->owner->status->value === 'active';
         $allowed = $public || ($user !== null && $listing->seller->ownerUserId === $user->id)
             || $campuses === 'all' || in_array($listing->campusId, (array) $campuses, true);
@@ -60,6 +62,8 @@ class MediaController extends Controller
             throw new ApiError(404, 'not_found');
         }
 
-        return $this->media->response($item->mediaPath, $item->mimeType);
+        $size = $request->query('size');
+
+        return $this->media->response($item->mediaPath, $item->mimeType, is_string($size) ? $size : null, $photos->variant(...));
     }
 }

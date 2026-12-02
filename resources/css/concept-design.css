@@ -157,6 +157,8 @@ header.top .site-masthead .brand-short { font: 700 19px/1.2 var(--font-body); co
 
 /* ---------- Page transitions ---------- */
 .page-transition { animation: c2-page-enter var(--c2-enter) var(--c2-ease) both; }
+/* Keep the footer below the viewport while the route or its initial content loads. */
+.page-transition:has(> :is(.page-loading, .detail-skeleton, .storefront-skeleton)) { min-height: 100svh; }
 /* Opacity only: a transform here would re-anchor fixed overlays inside pages and skew measurements mid-animation. */
 @keyframes c2-page-enter { from { opacity: 0; } to { opacity: 1; } }
 .page-loading { display: grid; gap: var(--ui-space-3); padding: var(--ui-space-6) 0; }

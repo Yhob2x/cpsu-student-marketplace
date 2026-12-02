@@ -1,4 +1,4 @@
-import { type ComponentType, lazy, type ReactNode, Suspense, useEffect } from 'react';
+import { type ComponentType, lazy, type ReactNode, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { Home } from '@/pages/home';
@@ -7,7 +7,7 @@ import { useMe } from '@/providers/session-provider';
 
 /**
  * Every page except Home is its own chunk, so the first visit downloads less.
- * Chunks are prefetched while the browser is idle, so later navigation is instant.
+ * Route chunks load on navigation, with a preload for the initial public route.
  */
 const pages = {
   Admin: () => import('@/pages/admin').then(m => ({ default: m.Admin })),
@@ -43,16 +43,6 @@ const StorePage = lazy(pages.StorePage);
 const Transactions = lazy(pages.Transactions);
 const TransactionDetail = lazy(pages.TransactionDetail);
 
-/** Loads the remaining page chunks after the first page has settled. */
-function usePrefetchPages() {
-  useEffect(() => {
-    const idle = window.requestIdleCallback ?? ((callback: () => void) => window.setTimeout(callback, 1500));
-    const cancel = window.cancelIdleCallback ?? window.clearTimeout;
-    const handle = idle(() => { for (const load of Object.values(pages)) void load().catch(() => {}); });
-    return () => cancel(handle);
-  }, []);
-}
-
 /** Shown only while a page chunk is still downloading, with the shape of a page so nothing jumps. */
 function PageLoading() {
   return <div className="page-loading" role="status" aria-label="Loading page">
@@ -86,7 +76,6 @@ function RequireReviewer({ children }: { children: ReactNode }) {
 }
 
 export function AppRoutes() {
-  usePrefetchPages();
   return (
     <Suspense fallback={<PageLoading />}>
       <Routes>

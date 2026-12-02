@@ -11,7 +11,9 @@ const MAX_INPUT_BYTES = 3 * 1024 * 1024;
 const MAX_STORED_BYTES = 3 * 1024 * 1024;
 const MAX_PIXELS = 24_000_000;
 const MAX_QUEUED_REQUESTS = 4;
+const MAX_VARIANT_REQUESTS = 2;
 const FORMAT_BY_MIME = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp' };
+const LISTING_VARIANTS = new Map([['thumb', { edge: 512, quality: 76 }], ['detail', { edge: 1280, quality: 80 }]]);
 const CLASSES = ['Neutral', 'Drawing', 'Sexy', 'Porn', 'Hentai'];
 
 if (TOKEN.length < 32) {
@@ -93,6 +95,7 @@ async function classify(bytes) {
 // Inference runs one at a time and the waiting line is bounded.
 let queue = Promise.resolve();
 let queued = 0;
+let activeVariants = 0;
 async function screen(bytes) {
   if (queued >= MAX_QUEUED_REQUESTS) throw new ServiceError(503, 'avatar_screening_busy');
   queued++;
@@ -141,6 +144,27 @@ const server = http.createServer(async (req, res) => {
       const output = await sanitize(await readBody(req), mime, url.searchParams.get('avatar') === '1');
       res.writeHead(200, { 'Content-Type': 'image/webp', 'Content-Length': output.byteLength, 'Cache-Control': 'no-store' });
       return res.end(output);
+    }
+    if (req.method === 'POST' && url.pathname === '/variant') {
+      const preset = LISTING_VARIANTS.get(url.searchParams.get('size'));
+      if (!preset) throw new ServiceError(400, 'invalid_variant');
+      if (activeVariants >= MAX_VARIANT_REQUESTS) throw new ServiceError(503, 'variant_busy');
+      activeVariants++;
+      try {
+        const original = await readBody(req);
+        const output = await sharp(original, { failOn: 'warning', limitInputPixels: MAX_PIXELS })
+          .resize({ width: preset.edge, height: preset.edge, fit: 'inside', withoutEnlargement: true })
+          .webp({ quality: preset.quality })
+          .toBuffer();
+        if (output.byteLength >= original.byteLength) {
+          res.writeHead(204, { 'Cache-Control': 'no-store' });
+          return res.end();
+        }
+        res.writeHead(200, { 'Content-Type': 'image/webp', 'Content-Length': output.byteLength, 'Cache-Control': 'no-store' });
+        return res.end(output);
+      } finally {
+        activeVariants--;
+      }
     }
     if (req.method === 'POST' && url.pathname === '/screen') {
       return json(res, 200, { verdict: await screen(await readBody(req)) });

@@ -2,7 +2,9 @@
 
 namespace App\Services\Analytics;
 
+use App\Models\Listing;
 use App\Support\AnalyticsRange;
+use App\Support\ListingAccess;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -118,8 +120,8 @@ final class MarketplaceAnalytics
         [$from, $to] = $range->utcBounds();
         $completed = $this->scoped($this->completions($from, $to), $campusIds)
             ->selectRaw('li.categoryId AS categoryId, COUNT(*) AS n, SUM(t.price) AS sales')->groupBy('li.categoryId')->get()->keyBy('categoryId');
-        $live = $this->campusFilter(DB::table('Listing as li'), 'li.campusId', $campusIds)->where('li.status', 'published')->whereNull('li.deletedAt')
-            ->selectRaw('li.categoryId AS categoryId, COUNT(*) AS n')->groupBy('li.categoryId')->pluck('n', 'categoryId');
+        $live = $this->campusFilter(ListingAccess::publishedListing(Listing::query())->toBase(), 'campusId', $campusIds)
+            ->selectRaw('categoryId, COUNT(*) AS n')->groupBy('categoryId')->pluck('n', 'categoryId');
         $rows = DB::table('Category')->orderBy('id')->get(['id', 'name'])->map(function ($category) use ($completed, $live) {
             $done = $completed[$category->id] ?? null;
             $orders = $done ? (int) $done->n : 0;
@@ -146,7 +148,7 @@ final class MarketplaceAnalytics
             ->selectRaw('li.campusId AS campusId, COUNT(*) AS n, SUM(t.price) AS sales')->groupBy('li.campusId')->get()->keyBy('campusId');
         $created = $this->orders()->where('t.createdAt', '>=', $from)->where('t.createdAt', '<', $to)
             ->selectRaw('li.campusId AS campusId, COUNT(*) AS n')->groupBy('li.campusId')->pluck('n', 'campusId');
-        $live = DB::table('Listing')->where('status', 'published')->whereNull('deletedAt')->selectRaw('campusId, COUNT(*) AS n')->groupBy('campusId')->pluck('n', 'campusId');
+        $live = ListingAccess::publishedListing(Listing::query())->toBase()->selectRaw('campusId, COUNT(*) AS n')->groupBy('campusId')->pluck('n', 'campusId');
         $stores = DB::table('SellerProfile as sp')->join('User as u', 'u.id', '=', 'sp.ownerUserId')->where('sp.approvalStatus', 'approved')->where('u.status', 'active')
             ->selectRaw('sp.campusId AS campusId, COUNT(*) AS n')->groupBy('sp.campusId')->pluck('n', 'campusId');
 

@@ -1,6 +1,25 @@
 import { expect, test } from '@playwright/test';
 import { mockMarketplace, syntheticListing } from './support/mock-marketplace';
 
+test('the loading gallery reserves room before the listing arrives', async ({ page }) => {
+  await mockMarketplace(page, 'guest');
+  let releaseListing!: () => void;
+  const pendingListing = new Promise<void>(resolve => { releaseListing = resolve; });
+  await page.route('**/api/v1/listings/91', async route => {
+    await pendingListing;
+    await route.fulfill({ json: syntheticListing });
+  });
+
+  try {
+    await page.goto('/listings/91', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('status', { name: 'Loading listing details' })).toBeVisible();
+    const footerIsBelowViewport = await page.locator('footer').evaluate(footer => footer.getBoundingClientRect().top >= innerHeight);
+    expect(footerIsBelowViewport).toBe(true);
+  } finally {
+    releaseListing();
+  }
+});
+
 async function openSyntheticGallery(page: import('@playwright/test').Page) {
   await mockMarketplace(page, 'guest');
   // Real public PWA icons stand in for synthetic listing photos.

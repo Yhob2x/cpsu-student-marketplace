@@ -19,4 +19,11 @@ if (root) {
       </BrowserRouter>
     </React.StrictMode>,
   );
+
+  // Keep the font request off the render path. Slow visits can use the CSS fallback fonts.
+  const fonts = document.createElement('link');
+  fonts.rel = 'stylesheet';
+  fonts.href = 'https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=optional';
+  fonts.setAttribute('fetchpriority', 'low');
+  document.head.append(fonts);
 }

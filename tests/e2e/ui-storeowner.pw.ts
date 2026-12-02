@@ -22,6 +22,37 @@ test('seller can renew an expired product from My Store', async ({ page }) => {
   await expect(card.locator('time')).toHaveAttribute('datetime', listing.expiresAt);
 });
 
+test('seller can confirm or cancel permanent product deletion', async ({ page }) => {
+  const state = await mockMarketplace(page, 'seller');
+  const listing = { ...syntheticListing, media: [], availabilityState: 'available' };
+  state.drafts.push(listing);
+  let deletions = 0;
+  await page.route('**/api/v1/seller/listings/91', async route => {
+    expect(route.request().method()).toBe('DELETE');
+    deletions++;
+    state.drafts.length = 0;
+    await route.fulfill({ status: 204 });
+  });
+
+  await page.goto('/dashboard');
+  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: listing.title }) });
+  const deleteProduct = card.getByRole('button', { name: 'Delete product' });
+
+  page.once('dialog', async dialog => {
+    expect(dialog.message()).toContain(listing.title);
+    expect(dialog.message()).toContain('Google Drive');
+    await dialog.dismiss();
+  });
+  await deleteProduct.click();
+  await expect(card).toBeVisible();
+  expect(deletions).toBe(0);
+
+  page.once('dialog', dialog => dialog.accept());
+  await deleteProduct.click();
+  await expect(card).toHaveCount(0);
+  expect(deletions).toBe(1);
+});
+
 for (const width of [320, 360, 768, 1280]) {
   test('owner dashboard type scale and touch actions at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });

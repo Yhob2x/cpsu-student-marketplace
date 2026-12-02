@@ -211,12 +211,19 @@ export function Dashboard() {
     } catch (x) { setErr(explain(x)); return false; } finally { setPending(null); }
     return true;
   };
-  const removeListing = async (id: number) => {
-    if (!window.confirm('Remove this listing and permanently delete its photos? Your conversations and review history will be kept.')) return;
+  const deleteListing = async (id: number, title: string, type: ListingKind) => {
+    const product = type === 'physical_product';
+    const confirmation = product
+      ? `Delete “${title}”? Its photos will be permanently deleted, including any stored in Google Drive. Your conversations and review history will be kept.`
+      : 'Remove this listing and permanently delete its photos? Your conversations and review history will be kept.';
+    if (!window.confirm(confirmation)) return;
     setPending(id);
     try {
       await api(`/seller/listings/${id}`, { method: 'DELETE' });
-      setErr(''); setOk('Listing removed from marketplace browsing.'); showActionFeedback({ kind: 'success', title: 'Listing removed', message: 'This listing is no longer shown in the marketplace.' }); await load();
+      setErr('');
+      setOk(product ? 'Product deleted. Photo cleanup has started.' : 'Listing removed from marketplace browsing.');
+      showActionFeedback({ kind: 'success', title: product ? 'Product deleted' : 'Listing removed', message: 'This listing is no longer shown in the marketplace.' });
+      await load();
     } catch (x) { setErr(explain(x)); } finally { setPending(null); }
   };
   const renewListing = async (id: number) => {
@@ -452,7 +459,7 @@ export function Dashboard() {
             {l.status === 'published' && l.type === 'physical_product' && l.availabilityState !== 'sold' && <LegacyButton type="button" className="" aria-label={`Renew ${l.title} for 30 days`} disabled={pending === l.id} onClick={() => renewListing(l.id)}>Renew for 30 days</LegacyButton>}
             {l.status === 'published' && l.availabilityState !== 'sold' && <select aria-label={`Availability for ${l.title}`} value={l.availabilityState || 'available'} disabled={pending === l.id} onChange={async e => { const next = e.target.value as 'available' | 'reserved' | 'sold'; if (!(await changeAvailability(l.id, next))) e.target.value = l.availabilityState || 'available'; }}><option value="available">Available</option><option value="reserved">Reserved</option><option value="sold">Sold (final)</option></select>}
             {l.status === 'published' && l.availabilityState === 'sold' && <LegacyButton type="button" className="" aria-label={`Sell ${l.title} again`} disabled={creatingListing} onClick={event => sellAgain(l, event.currentTarget)}>Sell again</LegacyButton>}
-            <LegacyButton type="button" className="ghost store-remove" disabled={pending === l.id} onClick={() => removeListing(l.id)}>Remove</LegacyButton></div></Panel>)}</div>}
+            <LegacyButton type="button" className="ghost store-remove" disabled={pending === l.id} onClick={() => deleteListing(l.id, l.title, l.type)}>{l.type === 'physical_product' ? 'Delete product' : 'Remove'}</LegacyButton></div></Panel>)}</div>}
       {!listingsLoading && !listingLoadError && pageCount > 1 && <nav className="store-pagination" aria-label="Your listings pages"><IconAction className="page-nav-button" icon="chevronLeft" label="Previous listings page" disabled={currentPage === 1} onClick={() => changeListingPage(currentPage - 1)} /><span>Page {currentPage} of {pageCount}</span><IconAction className="page-nav-button" icon="chevronRight" label="Next listings page" disabled={currentPage === pageCount} onClick={() => changeListingPage(currentPage + 1)} /></nav>}
       </section>
     </>}

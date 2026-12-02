@@ -82,7 +82,7 @@ test('mobile navigation expands the active tab and keeps Sell separate', async (
     const blob = track.querySelector<HTMLElement>('.site-tabbar__liquid')!;
     const observer = new MutationObserver(() => {
       const stretches = blob.getAnimations().some(animation => animation.effect instanceof KeyframeEffect
-        && animation.effect.getKeyframes().some(frame => String(frame.transform).includes('1.3')));
+        && animation.effect.getKeyframes().some(frame => Number(/^scale\(([0-9.]+)/.exec(String(frame.transform))?.[1]) >= 1.3 && String(frame.borderRadius).includes('%')));
       blob.dataset.stretched = String(stretches);
       const active = track.querySelector('[data-highlighted="true"]')!;
       const offsets = [...active.querySelectorAll('.site-tabbar__icon, .site-tabbar__label')].map(layer =>

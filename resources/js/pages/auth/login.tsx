@@ -39,16 +39,16 @@ export function Login() {
       finally { setBusy(false); }
     });
   };
-  return <form className="stack auth-form" aria-busy={busy} onSubmit={go}><h1>Sign in</h1>
-    <Field className="">Email
-      <input ref={emailRef} name="email" type="email" placeholder="Your email address" autoComplete="email" required
+  return <form className="stack auth-form auth-form--login" aria-busy={busy} onSubmit={go}><h1>Sign in</h1>
+    <Field className=""><span className="sr-only">Email</span>
+      <input ref={emailRef} name="email" type="email" placeholder="Email address" autoComplete="email" required
         aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
         onInvalid={() => setFieldErrors(previous => ({ ...previous, email: 'Enter a valid email address.' }))}
         onChange={() => clearField('email')} />
     </Field>
     {fieldErrors.email && <p className="field-error" id="login-email-error" role="alert">{fieldErrors.email}</p>}
-    <Field className="">Password
-      <input ref={passwordRef} id="login-password" name="password" type={passwordVisible ? 'text' : 'password'} autoComplete="current-password" required
+    <Field className=""><span className="sr-only">Password</span>
+      <input ref={passwordRef} id="login-password" name="password" placeholder="Password" type={passwordVisible ? 'text' : 'password'} autoComplete="current-password" required
         aria-invalid={Boolean(fieldErrors.password)} aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
         onInvalid={() => setFieldErrors(previous => ({ ...previous, password: 'Enter your password.' }))}
         onChange={() => clearField('password')} />

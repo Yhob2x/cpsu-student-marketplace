@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "skills": {
+    "motion-ui": {
+      "source": "registry:affaan-m/motion-ui",
+      "commit_sha": "4130457d674d2180c5af2c5f634f3cae4cbc6c4f",
+      "digest": "sha256:50c3f02e4df724ecdc0410e9f6e211f02a97da1661572da47ebaa01ae5b49b0f",
+      "agents": [
+        "claude-code",
+        "codex",
+        "github-copilot"
+      ],
+      "mode": {
+        "claude-code": "junction",
+        "codex": "canonical",
+        "github-copilot": "junction"
+      }
+    }
+  }
+}

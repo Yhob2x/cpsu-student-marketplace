@@ -1,0 +1,115 @@
+/* CPSU motion contract. Existing colors, layout, and gesture state remain authoritative. */
+:root {
+  --motion-fast: 120ms;
+  --motion-exit: 140ms;
+  --motion-normal: 180ms;
+  --motion-enter: 200ms;
+  --motion-ease: cubic-bezier(.23, 1, .32, 1);
+}
+
+/* Never translate the route container: fixed overlays must stay viewport anchored. */
+@media (prefers-reduced-motion: no-preference) {
+  .page-transition { animation: cpsu-route-in var(--motion-fast) ease-out both; }
+  @keyframes cpsu-route-in { from { opacity: .92; } to { opacity: 1; } }
+
+  .site-nav__link, .site-icon-link {
+    transition: color var(--motion-fast) ease-out, background-color var(--motion-fast) ease-out;
+  }
+
+  .card.product-card .product-photo::after {
+    transition: opacity var(--motion-normal) var(--motion-ease);
+  }
+  .card.product-card .product-photo .listing-save-btn {
+    transition: opacity var(--motion-normal) var(--motion-ease),
+      transform var(--motion-normal) var(--motion-ease), background-color var(--motion-fast) ease-out;
+  }
+
+  .image-zoom-overlay { transition: opacity var(--motion-enter) var(--motion-ease); }
+  .image-zoom-overlay[data-motion-phase="exiting"] { transition-duration: var(--motion-exit); }
+  .floating-chat-panel[data-motion="on"] {
+    transition: opacity var(--motion-normal) var(--motion-ease), transform var(--motion-normal) var(--motion-ease);
+  }
+  .floating-chat-panel[data-motion="on"][data-motion-state="exiting"] {
+    transition-duration: var(--motion-exit);
+  }
+  .floating-chat-panel[data-motion="on"]:is([data-motion-state="entering"], [data-motion-state="exiting"]) {
+    transform: translate3d(0, 6px, 0);
+  }
+  .swipe-conversation-foreground { transition: transform var(--motion-normal) var(--motion-ease); }
+
+  /* Static placeholders; no repeated full-card shimmer. */
+  .skeleton-block, .page-loading span, .skel::after {
+    animation: none;
+  }
+  .skeleton-block { opacity: .78; }
+
+  /* Native dialog top layer owns focus and Escape. Browsers without discrete
+     transitions retain immediate dismissal and a short entrance. */
+  :is(dialog.store-confirmation, dialog.store-follow-dialog)[open] {
+    animation: cpsu-dialog-in var(--motion-normal) var(--motion-ease) both;
+  }
+  @keyframes cpsu-dialog-in { from { opacity: .4; } to { opacity: 1; } }
+  @supports (transition-behavior: allow-discrete) {
+    :is(dialog.store-confirmation, dialog.store-follow-dialog) {
+      opacity: 0;
+      transition: opacity var(--motion-exit) var(--motion-ease), display var(--motion-exit) allow-discrete, overlay var(--motion-exit) allow-discrete;
+    }
+    :is(dialog.store-confirmation, dialog.store-follow-dialog)[open] { opacity: 1; animation: none; }
+    @starting-style {
+      :is(dialog.store-confirmation, dialog.store-follow-dialog)[open] { opacity: 0; }
+    }
+    :is(dialog.store-confirmation, dialog.store-follow-dialog)::backdrop {
+      opacity: 0;
+      transition: opacity var(--motion-exit) var(--motion-ease), display var(--motion-exit) allow-discrete, overlay var(--motion-exit) allow-discrete;
+    }
+    :is(dialog.store-confirmation, dialog.store-follow-dialog)[open]::backdrop { opacity: 1; }
+    @starting-style {
+      :is(dialog.store-confirmation, dialog.store-follow-dialog)[open]::backdrop { opacity: 0; }
+    }
+  }
+}
+@media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
+  .site-tabbar__indicator { transition-duration: var(--motion-normal); }
+}
+/* Keep functional transforms (swipe position, photo zoom, tab indicator) intact. */
+@media (prefers-reduced-motion: reduce) {
+  .page-transition, .page-loading span, .skeleton-block, .skel::after,
+  .site-tabbar__indicator, .swipe-conversation-foreground,
+  .card.product-card .product-photo::after, .card.product-card .product-photo .listing-save-btn,
+  .site-nav__link, .site-icon-link,
+  :is(dialog.store-confirmation, dialog.store-follow-dialog),
+  :is(dialog.store-confirmation, dialog.store-follow-dialog)::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+  .skeleton-block { opacity: .78; }
+}
+
+
+/* Keep the liquid's traveling surface behind the current menu content. */
+@media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
+  .site-tabbar__indicator { transition-duration: 540ms, 350ms, 180ms; }
+}
+/* CSS fallback for mobile browsers without Element.animate. */
+@media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
+  .site-tabbar__liquid[data-liquid-fallback="right"] {
+    transform-origin: 26% center;
+    animation: cpsu-liquid-right 650ms linear;
+  }
+  .site-tabbar__liquid[data-liquid-fallback="left"] {
+    transform-origin: 74% center;
+    animation: cpsu-liquid-left 650ms linear;
+  }
+  @keyframes cpsu-liquid-right {
+    0%, 100% { transform: none; border-radius: 999px; }
+    28% { transform: scale(1.46,.72); border-radius: 78% 30% 48% 65% / 60% 65% 42% 40%; background: color-mix(in srgb, var(--leaf) 34%, var(--paper)); }
+    58% { transform: scale(1.12,.9); border-radius: 62% 40% 48% 60%; }
+    82% { transform: scale(.96,1.05); border-radius: 999px; }
+  }
+  @keyframes cpsu-liquid-left {
+    0%, 100% { transform: none; border-radius: 999px; }
+    28% { transform: scale(1.46,.72); border-radius: 30% 78% 65% 48% / 65% 60% 40% 42%; background: color-mix(in srgb, var(--leaf) 34%, var(--paper)); }
+    58% { transform: scale(1.12,.9); border-radius: 40% 62% 60% 48%; }
+    82% { transform: scale(.96,1.05); border-radius: 999px; }
+  }
+}

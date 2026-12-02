@@ -457,6 +457,23 @@ header.top .site-masthead .brand-short { font: 700 19px/1.2 var(--font-body); co
   .page-loading span { animation: none; }
 }
 
+.auth-form.auth-form--login .field input {
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid var(--surface-stroke);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  font-size: 16px;
+}
+.auth-form.auth-form--login .field input::placeholder { color: var(--ink-soft); opacity: 1; }
+.auth-form.auth-form--login .field input:focus {
+  outline: 3px solid #b8d4ff;
+  outline-offset: 1px;
+  border-color: #5189df;
+  box-shadow: none;
+}
+.auth-form.auth-form--login .field input[aria-invalid="true"] { border-color: var(--danger); }
+
 /* Explore keyword search */
 .explore-search { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ui-space-2); margin: 0 0 var(--ui-space-4); }
 .explore-search .home-search__field {

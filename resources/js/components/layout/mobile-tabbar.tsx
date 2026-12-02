@@ -32,7 +32,7 @@ export function MobileTabbar({ showSell, showReview, unreadMessages, onNavigate 
   const track = useRef<HTMLDivElement>(null);
   const liquidIndicator = useRef<HTMLSpanElement>(null);
   const tabMotion = useRef<Animation[]>([]);
-  const previousIndex = useRef(-1);
+  const previousIndex = useRef<number | null>(null);
   const [previewPath, setPreviewPath] = useState<string | null>(null);
 
   useEffect(() => () => {
@@ -116,26 +116,40 @@ export function MobileTabbar({ showSell, showReview, unreadMessages, onNavigate 
     const start = liquid && tabMotion.current[0]?.playState === 'running' ? getComputedStyle(liquid).transform : 'none';
     tabMotion.current.forEach(animation => animation.cancel());
     tabMotion.current = [];
-    if (!liquid?.animate || previous < 0 || visualIndex < 0 || previous === visualIndex
+    if (!liquid || previous === null || visualIndex < 0 || previous === visualIndex
       || !window.matchMedia('(max-width: 860px) and (prefers-reduced-motion: no-preference)').matches) return;
 
     const direction = visualIndex > previous ? 1 : -1;
+    // CSS fallback for mobile engines without Web Animations support.
+    liquid.removeAttribute('data-liquid-fallback');
+    if (typeof liquid.animate !== 'function') {
+      void liquid.offsetWidth;
+      liquid.dataset.liquidFallback = direction > 0 ? 'right' : 'left';
+      return;
+    }
+    const baseColor = getComputedStyle(liquid).backgroundColor;
+    const travelColor = 'color-mix(in srgb, var(--leaf) 34%, var(--paper))';
     const origin = direction > 0 ? '26% center' : '74% center';
     const shape = liquid.animate([
-      { transform: start, transformOrigin: origin, easing: 'cubic-bezier(.2,.7,.3,1)' },
-      { transform: 'scale(1.3,.84)', transformOrigin: origin, offset: .34, easing: 'cubic-bezier(.22,1,.36,1)' },
-      { transform: 'scale(.96,1.05)', transformOrigin: origin, offset: .76, easing: 'ease-out' },
-      { transform: 'none', transformOrigin: origin },
-    ], 280);
+      { transform: start, transformOrigin: origin, borderRadius: '999px', backgroundColor: baseColor, easing: 'ease-in', offset: 0 },
+      { transform: 'scale(1.46,.72)', transformOrigin: origin, borderRadius: direction > 0
+        ? '78% 30% 48% 65% / 60% 65% 42% 40%'
+        : '30% 78% 65% 48% / 65% 60% 40% 42%', backgroundColor: travelColor, offset: .28, easing: 'ease-out' },
+      { transform: 'scale(1.12,.9)', transformOrigin: origin, borderRadius: direction > 0
+        ? '62% 40% 48% 60% / 55% 60% 45% 45%'
+        : '40% 62% 60% 48% / 60% 55% 45% 45%', backgroundColor: travelColor, offset: .58, easing: 'ease-out' },
+      { transform: 'scale(.96,1.05)', transformOrigin: origin, borderRadius: '999px', offset: .82, easing: 'ease-out' },
+      { transform: 'none', transformOrigin: origin, borderRadius: '999px', backgroundColor: baseColor, offset: 1 },
+    ], { duration: 650, easing: 'linear' });
     tabMotion.current.push(shape);
 
     const active = track.current?.querySelector('[data-highlighted="true"]');
     const layers = [
-      { node: active?.querySelector('.site-tabbar__icon'), offset: 6, duration: 180 },
-      { node: active?.querySelector('.site-tabbar__label'), offset: 11, duration: 240 },
+      { node: active?.querySelector('.site-tabbar__icon'), offset: 6, duration: 300 },
+      { node: active?.querySelector('.site-tabbar__label'), offset: 11, duration: 380 },
     ];
     for (const { node, offset, duration } of layers) {
-      if (!node) continue;
+      if (!node || typeof node.animate !== 'function') continue;
       tabMotion.current.push(node.animate([
         { transform: `translateX(${-direction * offset}px)` },
         { transform: 'translateX(0)' },

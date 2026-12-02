@@ -7,6 +7,7 @@ import { Icon } from '@/components/icons';
 import { AccountMenu } from '@/components/layout/account-menu';
 import { ExploreMenu } from '@/components/layout/explore-menu';
 import { InstallApp } from '@/components/layout/install-app';
+import { MobileTabbar } from '@/components/layout/mobile-tabbar';
 import { PwaStatus } from '@/components/layout/pwa-status';
 import { SiteFooter } from '@/components/layout/site-footer';
 import { preferredCampusName } from '@/lib/meetup/meetup-campus';
@@ -81,17 +82,8 @@ export function AppLayout() {
       <SiteFooter audience={!ready ? 'checking' : !me ? 'guest' : isStaff ? 'staff' : 'student'} canReview={Boolean(isReviewer)} />
       <FloatingChat ready={ready} isStaff={Boolean(isStaff)} signedIn={Boolean(me)} unreadMessages={unreadMessages}
           campusName={preferredCampusName(me?.affiliations)} onUnreadChanged={syncUnread} />
-      <nav className="tabbar site-tabbar" aria-label="Primary">
-        <NavLink to="/" end onClick={scrollNavigationToTop}>{({ isActive }) => <><Icon name={isActive ? 'homeSolid' : 'home'} size={24} /><span>Home</span></>}</NavLink>
-        <NavLink to="/explore" onClick={scrollNavigationToTop}><Icon name="compass" size={24} /><span>Explore</span></NavLink>
-        {!isStaff && <NavLink to="/dashboard" onClick={scrollNavigationToTop} className="site-tabbar__sell">
-          <span className="site-tabbar__sell-button" aria-hidden="true"><Icon name="plus" size={30} /></span><span>Sell</span></NavLink>}
-        {!isStaff && <NavLink to="/inquiries" onClick={scrollNavigationToTop} className="site-tabbar__inbox"
-          aria-label={unreadMessages > 0 ? `Inbox, ${unreadMessages} unread ${unreadMessages === 1 ? 'message' : 'messages'}` : 'Inbox'}>
-          <span className="site-tabbar__icon"><Icon name="inbox" size={24} />{unreadMessages > 0 && <span className="site-tabbar__badge" aria-hidden="true">{unreadMessages > 99 ? '99+' : unreadMessages}</span>}</span><span>Inbox</span></NavLink>}
-        {isReviewer && <NavLink to="/admin" onClick={scrollNavigationToTop}><Icon name="shield" size={24} /><span>Review</span></NavLink>}
-        <NavLink to="/profile" onClick={scrollNavigationToTop}><Icon name="user" size={24} /><span>Profile</span></NavLink>
-      </nav>
+      <MobileTabbar showSell={!isStaff} showReview={Boolean(isReviewer)} unreadMessages={unreadMessages}
+        onNavigate={scrollNavigationToTop} />
     </>
   );
 }

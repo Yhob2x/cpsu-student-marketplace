@@ -366,3 +366,21 @@
   white-space: nowrap;
 }
 .guideline-length { margin: 4px 0 8px; font-size: var(--ui-type-xs); font-variant-numeric: tabular-nums; text-align: right; }
+.guidelines-editor h3:focus { outline: none; }
+.guidelines-editor { scroll-margin-top: 96px; }
+#guideline-editor-title { scroll-margin-top: 96px; }
+/* Admin-only shortcut to the guideline editor. */
+.guidelines-edit {
+  position: absolute;
+  z-index: 1;
+  top: clamp(18px, 3vw, 28px);
+  right: clamp(18px, 3vw, 28px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  background: var(--color-card);
+}
+@media (max-width: 720px) {
+  .guidelines-edit { position: static; margin-top: var(--ui-space-4); }
+}

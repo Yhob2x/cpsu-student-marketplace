@@ -34,3 +34,20 @@ test('guidelines show one topic at a time with linkable navigation', async ({ pa
   const axe = await new AxeBuilder({ page }).include('.guidelines-page').analyze();
   expect(axe.violations.map(v => v.id)).toEqual([]);
 });
+
+test('students do not see the edit guidelines shortcut', async ({ page }) => {
+  await mockMarketplace(page, 'buyer');
+  await page.goto('/guidelines');
+  await expect(page.getByRole('heading', { level: 1, name: 'Marketplace guidelines' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Edit guidelines' })).toHaveCount(0);
+});
+
+test('university admin opens the guideline editor from the guidelines page', async ({ page }) => {
+  await mockMarketplace(page, 'admin');
+  await page.goto('/guidelines');
+  await page.getByRole('link', { name: 'Edit guidelines' }).click();
+  await expect(page).toHaveURL(/\/admin\?section=content#guidelines-editor$/);
+  await expect(page.getByRole('textbox', { name: 'Draft text' })).toBeVisible();
+  await expect(page.locator('#guideline-editor-title')).toBeInViewport();
+  await expect(page.locator('#guideline-editor-title')).toBeFocused();
+});

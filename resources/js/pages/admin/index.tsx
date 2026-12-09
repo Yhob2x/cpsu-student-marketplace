@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { showActionFeedback } from '@/components/action-feedback';
 import { CatalogAdmin } from '@/components/admin/catalog-admin';
@@ -36,6 +36,9 @@ const AUDIT_ACTION_TEXT: Record<string, string> = {
   'category.created': 'Listing category added', 'category.updated': 'Listing category renamed',
 };
 
+const ADMIN_SECTIONS = ['overview', 'students', 'staff', 'catalog', 'content', 'listings', 'affiliations', 'reports', 'store-reviews', 'transactions', 'audit'];
+const REVIEWER_SECTIONS = ['listings', 'affiliations', 'reports', 'store-reviews', 'transactions', 'overview'];
+
 function studentStoreLabel(storeNames: string[] = []) {
   if (storeNames.length === 0) return 'No store';
   return `${storeNames.length === 1 ? 'Store' : 'Stores'}: ${storeNames.join(', ')}`;
@@ -47,8 +50,14 @@ export function Admin() {
   const [q, setQ] = useState<any>(null); const [err, setErr] = useState(''); const [reasons, setReasons] = useState<Record<string, string>>({});
   const [pending, setPending] = useState('');
   const [pendingAction, setPendingAction] = useState('');
-  const [activeSection, setActiveSection] = useState(() => accountAdmin ? 'overview' : 'listings');
-  useEffect(() => { if (me) setActiveSection(accountAdmin ? 'overview' : 'listings'); }, [me?.id, accountAdmin]);
+  // ?section=content (etc.) opens that section directly when the role can see it.
+  const [searchParams] = useSearchParams();
+  const requestedSection = searchParams.get('section');
+  const startSection = () => requestedSection && (accountAdmin ? ADMIN_SECTIONS : REVIEWER_SECTIONS).includes(requestedSection)
+    ? requestedSection
+    : accountAdmin ? 'overview' : 'listings';
+  const [activeSection, setActiveSection] = useState(startSection);
+  useEffect(() => { if (me) setActiveSection(startSection()); }, [me?.id, accountAdmin, requestedSection]);
   const reviewHeadingToFocus = useRef<string | null>(null);
   useEffect(() => {
     if (reviewHeadingToFocus.current !== activeSection) return;

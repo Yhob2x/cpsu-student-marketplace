@@ -38,6 +38,14 @@ export function ManagedContentAdmin() {
     } catch (e) { setGuidelinesError(explain(e)); }
     finally { setGuidelinesLoading(false); }
   };
+
+  // Opened from "Edit guidelines" on the public page: bring the editor into view once loaded.
+  useEffect(() => {
+    if (guidelinesLoading || window.location.hash !== '#guidelines-editor') return;
+    const heading = document.getElementById('guideline-editor-title');
+    heading?.scrollIntoView({ block: 'start' });
+    heading?.focus({ preventScroll: true });
+  }, [guidelinesLoading]);
   const loadAnnouncements = async () => {
     setAnnouncementsLoading(true); setAnnouncementsError('');
     try {
@@ -101,9 +109,9 @@ export function ManagedContentAdmin() {
     <p className="muted">Confirm institutional approval before publishing policy text.</p>
     <HomePageEditor />
 
-    <Panel as="section" className="stack" aria-labelledby="guideline-editor-title">
+    <Panel as="section" className="stack guidelines-editor" id="guidelines-editor" aria-labelledby="guideline-editor-title">
       <div>
-        <h3 id="guideline-editor-title">Marketplace guidelines</h3>
+        <h3 id="guideline-editor-title" tabIndex={-1}>Marketplace guidelines</h3>
         {guidelines && <p className="muted">{guidelines.publishedAt
           ? `Published ${new Date(guidelines.publishedAt).toLocaleDateString('en-PH')}`
           : 'No managed version published yet. Students see the existing guidelines.'}</p>}

@@ -5,6 +5,7 @@ import { Icon } from '@/components/icons';
 import { LegacyButton } from '@/components/ui/legacy-button';
 import { api, explain } from '@/lib/api';
 import { parseGuidelineSections } from '@/lib/content/guidelines';
+import { useMe } from '@/providers/session-provider';
 
 const STEP = /^(\d+)\.\s+(.+)$/;
 const LABELLED = /^([^:]{3,90}):\s+(.+)$/;
@@ -35,6 +36,9 @@ export function Guidelines() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const { hash } = useLocation();
+  const { me } = useMe();
+  // Only university-wide administrators manage guideline content.
+  const canEdit = Boolean(me?.roles.some(role => role.role === 'university_admin' && role.campusId === null));
   const panelRef = useRef<HTMLElement>(null);
   const tocRef = useRef<HTMLOListElement>(null);
   const load = () => {
@@ -82,6 +86,9 @@ export function Guidelines() {
           ? <>Published <time dateTime={content.publishedAt}>{new Date(content.publishedAt).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })}</time></>
           : 'Pre-launch guidance · Final rules are set by CPSU before launch'}
       </p>}
+      {canEdit && <Link className="btn ghost guidelines-edit" to="/admin?section=content#guidelines-editor">
+        <Icon name="edit" size={16} /> Edit guidelines
+      </Link>}
     </header>
 
     {loading && !content && <div className="guidelines-state" role="status" aria-live="polite">

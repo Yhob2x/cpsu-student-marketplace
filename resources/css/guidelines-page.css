@@ -342,3 +342,27 @@
   .guidelines-section { animation: none; }
   .guidelines-loading-icon { animation: none; }
 }
+
+/* Admin guideline editor: formatting hint under the draft box. */
+.guideline-format-hint {
+  margin: 4px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--ui-radius-md);
+  background: color-mix(in srgb, var(--color-primary-light) 28%, var(--color-card));
+  font-size: var(--ui-type-sm);
+  line-height: 1.55;
+}
+.guideline-format-hint p { margin: 0; }
+.guideline-format-hint ul { margin: 6px 0 8px; padding-left: 18px; }
+.guideline-format-hint li + li { margin-top: 4px; }
+.guideline-format-hint code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: .92em;
+  white-space: nowrap;
+}
+.guideline-length { margin: 4px 0 8px; font-size: var(--ui-type-xs); font-variant-numeric: tabular-nums; text-align: right; }

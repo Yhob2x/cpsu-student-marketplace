@@ -112,10 +112,22 @@ export function ManagedContentAdmin() {
       {guidelinesError && <p className="err" role="alert">{guidelinesError}{' '}
         <LegacyButton className="ghost" type="button" disabled={guidelinesLoading} onClick={() => void loadGuidelines()}>Retry guidelines</LegacyButton>
       </p>}
-      {guidelines && <Field>Draft text <span className="muted">Use # at the start of a line for a section heading. Plain text only.</span>
+      {guidelines && <Field>Draft text
         <textarea value={draft} onChange={e => setDraft(e.target.value)} maxLength={10000} rows={15}
+          aria-describedby="guideline-format-hint guideline-length"
           disabled={guidelinesBusy || guidelinesLoading || Boolean(guidelinesError)} />
       </Field>}
+      {guidelines && <p className="muted guideline-length" id="guideline-length">{draft.length.toLocaleString('en-PH')} / 10,000 characters</p>}
+      {guidelines && <div className="guideline-format-hint muted" id="guideline-format-hint">
+        <p>How students see each line:</p>
+        <ul>
+          <li><code># Selling</code> starts a new topic with its own page in the Topics menu.</li>
+          <li><code>1. Click Sell.</code> on consecutive lines become numbered steps.</li>
+          <li><code>Problem: How to fix it.</code> becomes a card with the text before the colon in bold. Any line with a colon near the start does this.</li>
+          <li>Any other line is a normal paragraph. Plain text only; &lt; and &gt; are not allowed.</li>
+        </ul>
+        <p>Students see changes only after you save the draft and publish it.</p>
+      </div>}
       {guidelines && draft !== guidelines.draftBody && <p className="muted">You have unsaved changes.</p>}
       {guidelines && <div className="row">
         <LegacyButton type="button" className="ghost"

@@ -43,6 +43,7 @@ const PATHS: Record<string, ReactNode> = {
   shield: <><path d="M12 3.5 19 6v6c0 4.4-3 7.4-7 8.5-4-1.1-7-4.1-7-8.5V6Z" /><path d="m9 12 2 2 4-4" /></>,
   pin: <><path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10Z" /><circle cx="12" cy="11" r="2.3" /></>,
   flag: <path d="M6 21V4h11l-2 4 2 4H6" />,
+  share: <><circle cx="18" cy="5.5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="18.5" r="2.5" /><path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1" /></>,
   arrow: <><path d="M5 12h13" /><path d="m12.5 5.5 6.5 6.5-6.5 6.5" /></>,
   store: <><path d="M4 9.5V20h16V9.5" /><path d="M3 9.5 5 4h14l2 5.5Z" /><path d="M9.5 20v-5h5v5" /></>,
   leaf: <><path d="M20 4c0 9-5.5 14-13 14H4c0-8 5-14 13-14Z" /><path d="M4 20 12 12" /></>,

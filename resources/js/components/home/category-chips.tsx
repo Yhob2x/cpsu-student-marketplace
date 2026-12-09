@@ -40,7 +40,7 @@ const VISIBLE = 8;
 export function CategoryChips({ categories }: { categories: Category[] }) {
   const shown = categories.slice(0, VISIBLE);
   return <nav className="category-chips" aria-label="Browse by category">
-    <Link to="/explore" className="category-chips__item is-active" aria-current="true">
+    <Link to="/explore" className="category-chips__item is-active" aria-label="All categories">
       <span className="category-chips__icon" aria-hidden="true"><Icon name="grid" size={22} /></span><span>All</span>
     </Link>
     {shown.map(category => <Link key={category.id} to={`/explore?categoryId=${category.id}`} className="category-chips__item" title={category.name}

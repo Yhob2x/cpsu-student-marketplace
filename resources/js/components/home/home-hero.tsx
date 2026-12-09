@@ -6,15 +6,15 @@ import { heroHeadline, type HomePageView } from '@/lib/content/home-page-content
 const FALLBACK_ART = '/illustrations/campus-abstract.svg';
 
 const TRUST = [
-  { icon: 'shield', title: 'Students only', body: 'Verified CPSU users' },
-  { icon: 'bolt', title: 'Campus-focused', body: 'Buy, sell & meet safely' },
-  { icon: 'users', title: 'Community-driven', body: 'Products, services & skills' },
+  { icon: 'shield', title: 'Students only', body: 'Verified CPSU accounts' },
+  { icon: 'pin', title: 'Meet on campus', body: 'Hand off in person' },
+  { icon: 'tag', title: 'No fees', body: 'Pay the seller directly' },
 ] as const;
 
 const SHORTCUTS = [
   { to: '/explore', icon: 'cart', title: 'Buy', body: 'Find great deals', className: 'home-hero2__float--buy' },
   { to: '/dashboard', icon: 'tag', title: 'Sell', body: 'Earn & declutter', className: 'home-hero2__float--sell' },
-  { to: '/inquiries', icon: 'users', title: 'Connect', body: 'Meet & collaborate', className: 'home-hero2__float--connect' },
+  { to: '/inquiries', icon: 'chat', title: 'Messages', body: 'Chat with sellers', className: 'home-hero2__float--connect' },
 ] as const;
 
 /** Editorial hero: managed copy on the left, the managed campus image in an organic frame on the right. */

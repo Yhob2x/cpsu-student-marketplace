@@ -109,8 +109,8 @@ export function ListingGallery({ photos, title, saveControl }: ListingGalleryPro
     </div>
     {multiple && <>
       <div className="product-gallery-meta">
-        <span>Product photos</span>
-        <span className="product-gallery-swipe-hint">Swipe to see more</span>
+        <span>{total} photos</span>
+        <span className="product-gallery-swipe-hint">Swipe or tap a thumbnail</span>
       </div>
       <div className="product-gallery-thumbnails browse-drag-scroll" ref={thumbnailsViewport}
         {...thumbnailMouseDrag} role="group" aria-label="Choose a photo">

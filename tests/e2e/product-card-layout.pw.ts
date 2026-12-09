@@ -29,7 +29,7 @@ test('Trending on Campus scrolls through ten cards in one row without arrow cont
   await expect(freshRail).toHaveCSS('scrollbar-width', 'none');
   await expect(freshRail).toHaveCSS('overflow-x', 'auto');
   await expect(freshSection.locator('.mobile-browse-controls')).toHaveCount(0);
-  await expect(trending.getByRole('link', { name: 'View more' })).toHaveAttribute('href', '/explore');
+  await expect(trending.getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/explore');
   await expect(trending.locator('.mobile-browse-controls')).toHaveCount(0);
   const layout = await cards.evaluateAll(items => {
     const container = items[0].parentElement!;
@@ -80,7 +80,7 @@ test('Trending on Campus shows ranked and fresh listings from the signed-in stud
 
   const trending = page.getByRole('region', { name: 'Trending on Campus', exact: true });
   await expect(trending.getByRole('heading', { level: 3 })).toHaveText([ranked.title, fresh.title]);
-  await expect(trending.getByRole('link', { name: 'View more' })).toHaveAttribute('href', '/explore?campusId=1');
+  await expect(trending.getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/explore?campusId=1');
 });
 
 test('Concept 2 listing card stays legible, with touch-sized actions that never overlap', async ({ page }) => {

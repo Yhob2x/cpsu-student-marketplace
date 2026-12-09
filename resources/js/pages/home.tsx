@@ -2,7 +2,7 @@ import { type CSSProperties, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { CategoryChips } from '@/components/home/category-chips';
-import { ExploreWays, QuickActions } from '@/components/home/explore-ways';
+import { ExploreWays } from '@/components/home/explore-ways';
 import { HomeHero } from '@/components/home/home-hero';
 import { HomeSearch } from '@/components/home/home-search';
 import { Icon } from '@/components/icons';
@@ -107,7 +107,6 @@ export function Home() {
     }}>Retry</LegacyButton></Panel>}
     <div className="home-top">
       <HomeHero content={homeContent} canSell={canSell} />
-      <QuickActions canSell={canSell} />
       <div className="home-discover">
         <HomeSearch categories={cats} />
         <CategoryChips categories={cats} />
@@ -118,7 +117,7 @@ export function Home() {
       {(trendingLoading || trending.length > 0) && <section className="home-listing-section trending" aria-labelledby="trending-title" aria-busy={trendingLoading}>
         <div className="sec-head">
           <h2 id="trending-title">Trending on Campus <span className="trending__flame" aria-hidden="true"><Icon name="flame" size={22} filled /></span></h2>
-          <Link to={`/explore${campusQuery}`}>View more <Icon name="arrow" size={14} /></Link>
+          <Link to={`/explore${campusQuery}`}>See all <Icon name="arrow" size={14} /></Link>
           <p className="sec-sub">Popular items, services, and skills among CPSU students.</p>
         </div>
         {trendingLoading ? skeletons : <SwipeableListingRail itemCount={trending.length} label="Trending listings" showControls={false}>

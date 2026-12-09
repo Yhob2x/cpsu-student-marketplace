@@ -52,7 +52,7 @@ export function ListingCard({ l, priority = false }: { l: Listing; priority?: bo
         {l.images.length > 1 && <span className="product-photo-multiple">{l.images.length} photos</span>}
         {!staff && <button type="button" className="listing-save-btn market-card__save" aria-pressed={saved} aria-label={saveLabel}
           title={saveLabel} aria-busy={busy || saveSyncing} disabled={busy || saveSyncing || !canSave} onClick={flip}>
-          <Icon name="folder" size={14} filled={saved} /><span>{saved ? 'Saved' : 'Save'}</span></button>}
+          <Icon name="heart" size={14} filled={saved} /><span>{saved ? 'Saved' : 'Save'}</span></button>}
       </div>
       <div className="listing-card-body market-card__body">
         <h3 title={l.title}>{l.title}</h3>

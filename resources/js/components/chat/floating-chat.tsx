@@ -6,10 +6,10 @@ import { unlockMessageReceiveSound } from '@/lib/messaging/message-receive-sound
 
 import { FloatingChatPanel } from './floating-chat-panel';
 
-/** Hide on full messaging routes, sign-in forms, and staff workspaces. */
+/** Hide on full messaging routes, sign-in forms, staff workspaces, and listing pages, which have their own contact form and sticky Contact seller bar. */
 export function showFloatingChat(pathname: string, ready: boolean, isStaff: boolean) {
   return ready && !isStaff
-    && !/^\/(?:inquiries(?:\/|$)|login\/?$|register\/?$)/.test(pathname);
+    && !/^\/(?:inquiries(?:\/|$)|listings\/[^/]+\/?$|login\/?$|register\/?$)/.test(pathname);
 }
 
 type MotionState = 'closed' | 'entering' | 'open' | 'exiting';

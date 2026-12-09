@@ -10,7 +10,7 @@ function html(path: string, ready: boolean, isStaff: boolean, signedIn: boolean,
 }
 describe('floating Chat shortcut', () => {
   test('hides in a conversation, inbox and sign-in pages, and for staff', () => {
-    for (const path of ['/inquiries', '/inquiries/42', '/login', '/register']) {
+    for (const path of ['/inquiries', '/inquiries/42', '/listings/91', '/login', '/register']) {
       expect(showFloatingChat(path, true, false)).toBe(false);
       expect(html(path, true, false, true, 7)).not.toContain('floating-chat');
     }

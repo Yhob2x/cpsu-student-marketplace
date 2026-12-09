@@ -14,6 +14,7 @@ use App\Support\ApiInput;
 use App\Support\ApiResponse;
 use App\Support\ListingAccess;
 use App\Support\ListingPresenter;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -45,10 +46,15 @@ class SellerStoreController extends Controller
             throw new ApiError(409, 'store_exists');
         }
 
-        $store = SellerProfile::create([
-            'storeName' => $storeName, 'description' => $description, 'ownerUserId' => $userId,
-            'campusId' => $affiliation->campusId, 'sellerType' => 'student', 'approvalStatus' => 'approved',
-        ]);
+        try {
+            $store = SellerProfile::create([
+                'storeName' => $storeName, 'description' => $description, 'ownerUserId' => $userId,
+                'campusId' => $affiliation->campusId, 'sellerType' => 'student', 'approvalStatus' => 'approved',
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            // A concurrent request created the store between the check above and this insert.
+            throw new ApiError(409, 'store_exists');
+        }
 
         return ApiResponse::json($store->fresh()->toArray(), 201);
     }

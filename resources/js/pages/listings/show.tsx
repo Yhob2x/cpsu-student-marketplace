@@ -291,7 +291,7 @@ export function ListingDetail() {
     </div>
     {showStickyContact && <div className={`listing-sticky-contact${actionCardOnScreen ? '' : ' is-visible'}`} aria-hidden={actionCardOnScreen}>
       <span className="listing-sticky-contact__price"><strong>{peso(l.price)}</strong>{priceBasisLabel && <small>{priceBasisLabel}</small>}</span>
-      <button type="button" className="btn" tabIndex={actionCardOnScreen ? -1 : undefined} onClick={goToContact}><Icon name="chat" size={18} /> Contact seller</button>
+      <LegacyButton type="button" tabIndex={actionCardOnScreen ? -1 : undefined} onClick={goToContact}><Icon name="chat" size={18} /> Contact seller</LegacyButton>
     </div>}
   </article>;
 }

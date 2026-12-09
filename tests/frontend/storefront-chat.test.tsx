@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { StaticRouter } from 'react-router-dom/server';
+import { StaticRouter } from 'react-router-dom';
 import { StorefrontView, type PublicStorefront } from '../../resources/js/components/stores/storefront-view';
 import type { Listing } from '../../resources/js/types/listing';
 

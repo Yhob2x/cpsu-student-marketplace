@@ -16,8 +16,12 @@ describe('icon-only button accessibility', () => {
     expect(shell).toContain('aria-label={unread > 0 ? `Notifications, ${unread} unread` : \'Notifications\'}');
     // Concept 2: Saved moved into the account menu; bottom tabs keep icon plus visible label.
     expect(shell).toContain('<Link to="/saved"><Icon name="heart" size={17} /> Saved listings</Link>');
-    expect(shell).toContain("<Icon name={isActive ? 'homeSolid' : 'home'} size={24} /><span>Home</span>");
-    expect(shell).toContain('`Inbox, ${unreadMessages} unread');
+    // The bottom tab bar lives in its own component: every tab keeps an accessible name and a visible label.
+    const tabbar = readSource('components/layout/mobile-tabbar.tsx');
+    expect(tabbar).toContain("<Icon name={highlighted && path === '/' ? 'homeSolid' : icon} size={22} />");
+    expect(tabbar).toContain('<span className="site-tabbar__label" aria-hidden="true">{label}</span>');
+    expect(tabbar).toContain(': label}>');
+    expect(tabbar).toContain('`Inbox, ${unreadMessages} unread');
     expect(shell).toContain('className="nav-badge" aria-hidden="true"');
     expect(styles).toContain('.actions .alerts .nav-badge {');
     expect(styles).toContain('.notifications-mark-all.btn {');

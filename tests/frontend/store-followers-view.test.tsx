@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { StaticRouter } from 'react-router-dom/server';
+import { StaticRouter } from 'react-router-dom';
 import { StoreFollowersView, type StoreFollowPage } from '../../resources/js/components/stores/store-followers';
 
 const followers: StoreFollowPage = {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { StaticRouter } from 'react-router-dom/server';
+import { StaticRouter } from 'react-router-dom';
 import { FloatingChat, showFloatingChat } from '../../resources/js/components/chat/floating-chat';
 
 function html(path: string, ready: boolean, isStaff: boolean, signedIn: boolean, unread: number) {

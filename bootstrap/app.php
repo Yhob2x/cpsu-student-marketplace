@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\WebSecurityHeaders;
 use App\Support\ApiError;
 use App\Support\ApiResponse;
 use App\Support\ApiValidationError;
@@ -37,6 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ShareErrorsFromSession::class,
             ValidateCsrfToken::class,
         ]);
+        $middleware->web(append: [WebSecurityHeaders::class]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->dontReport([ApiError::class, ApiValidationError::class]);

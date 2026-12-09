@@ -44,7 +44,7 @@ afterEach(() => {
 
 function InteractiveStore() {
   const [following, setFollowing] = useState(false);
-  return <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><StorefrontView
+  return <MemoryRouter><StorefrontView
     store={{ ...store, follow: { count: following ? 2 : 1, isFollowing: following, available: true } }}
     isOwner={false} canFollow onFollow={() => setFollowing(value => !value)}
     followBusy={false} followMessage="" canChat={false} signedIn
@@ -94,7 +94,7 @@ describe('Phase 2: real gallery and chat interactions', () => {
   });
 
   test('floating chat caps unread badge at 99+ and opens with keyboard activation', async () => {
-    render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><FloatingChat ready isStaff={false} signedIn unreadMessages={125} /></MemoryRouter>);
+    render(<MemoryRouter><FloatingChat ready isStaff={false} signedIn unreadMessages={125} /></MemoryRouter>);
     const trigger = screen.getByRole('button', { name: /Chat, 125 unread messages/ });
     expect(trigger.textContent).toContain('99+');
     await act(async () => fireEvent.click(trigger, { detail: 0 }));

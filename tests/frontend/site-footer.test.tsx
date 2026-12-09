@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { StaticRouter } from 'react-router-dom/server';
+import { StaticRouter } from 'react-router-dom';
 import { SiteFooter, type FooterAudience } from '../../resources/js/components/layout/site-footer';
 
 function render(audience: FooterAudience, canReview = false) {

@@ -6,6 +6,8 @@ async function assertWcagAAndAA(page: Page, expectedState: Locator) {
   let scan: Awaited<ReturnType<AxeBuilder['analyze']>> | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
     await expect(expectedState, 'The intended UI state must remain visible').toBeVisible();
+    // Contrast is judged on the settled screen: a fade-in caught halfway reads as low contrast.
+    await page.waitForFunction(() => document.getAnimations().every(animation => animation.playState !== 'running'));
     try {
       scan = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { StaticRouter } from 'react-router-dom/server';
+import { StaticRouter } from 'react-router-dom';
 import { ConversationListingCard, type ConversationListing } from '../../resources/js/components/chat/conversation-listing-card';
 
 const product: ConversationListing = {

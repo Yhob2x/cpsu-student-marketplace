@@ -12,7 +12,7 @@ describe('public store write-review entry (synthetic HTTP only)', () => {
     let logins = 0;
     let requests = 0;
     globalThis.fetch = (async () => { requests++; return Response.json({}); }) as typeof fetch;
-    render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><StoreReviewEntry storeId={88} signedIn={false}
+    render(<MemoryRouter><StoreReviewEntry storeId={88} signedIn={false}
       onSignIn={() => { logins++; }} /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: 'Write a review' }));
     expect(logins).toBe(1);
@@ -25,7 +25,7 @@ describe('public store write-review entry (synthetic HTTP only)', () => {
       available: true, items: [], page: 1, pageSize: 10, hasMore: false,
       reason: 'no_eligible_completed_transaction',
     })) as typeof fetch;
-    render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><StoreReviewEntry storeId={88} signedIn onSignIn={() => {}} /></MemoryRouter>);
+    render(<MemoryRouter><StoreReviewEntry storeId={88} signedIn onSignIn={() => {}} /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: 'Write a review' }));
     expect(await screen.findByText(/No completed purchases from this store/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'My transactions' }).getAttribute('href')).toBe('/transactions');
@@ -44,7 +44,7 @@ describe('public store write-review entry (synthetic HTTP only)', () => {
         reason: 'verified_student_required',
       });
     }) as typeof fetch;
-    render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><StoreRatingsAndReviews storeId={88}
+    render(<MemoryRouter><StoreRatingsAndReviews storeId={88}
       reviewAction={<StoreReviewEntry storeId={88} signedIn onSignIn={() => {}} />} /></MemoryRouter>);
     expect(await screen.findByText('No reviews yet')).toBeTruthy();
     expect(screen.getByText('Approved buyer reviews will appear here.')).toBeTruthy();
@@ -75,7 +75,7 @@ describe('public store write-review entry (synthetic HTTP only)', () => {
       }
       return Response.json({ error: { code: 'not_found' } }, { status: 404 });
     }) as typeof fetch;
-    render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><StoreReviewEntry storeId={88} signedIn onSignIn={() => {}} /></MemoryRouter>);
+    render(<MemoryRouter><StoreReviewEntry storeId={88} signedIn onSignIn={() => {}} /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: 'Write a review' }));
     const chooser = await screen.findByLabelText('Completed purchase');
     fireEvent.change(chooser, { target: { value: '43' } });

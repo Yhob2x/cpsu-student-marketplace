@@ -45,7 +45,8 @@ Start from `.env.example` and set at least:
 
 | Setting | Value |
 |---|---|
-| `APP_ENV` / `APP_DEBUG` | `production` / `false` |
+| `APP_ENV` / `APP_DEBUG` | `production` / `false` (Laravel refuses to start in production with debug on) |
+| `LOG_STACK` / `LOG_LEVEL` / `LOG_DAILY_DAYS` | `daily` / `warning` / `14`. Daily files rotate themselves; no debug output in production. |
 | `APP_KEY` | `php artisan key:generate` |
 | `JWT_SECRET` | 32+ random characters. Reuse the old Express value to keep existing sign-ins valid. |
 | `COOKIE_SECURE` | `true` (Laravel refuses to start in production otherwise) |

@@ -123,8 +123,10 @@ class SellerListingController extends Controller
         $material = Permissions::isMaterialChange($patch, [
             'title' => $listing->title, 'description' => $listing->description, 'categoryId' => $listing->categoryId,
             'type' => $listing->type->value, 'campusId' => $listing->campusId, 'condition' => $listing->condition?->value,
+            // An empty note matches an unset one, so saving an untouched form does not trigger review.
+            'priceBasis' => $listing->priceBasis, 'handoffNote' => $listing->handoffNote ?? '',
         ]);
-        $status = $currentStatus === 'published' && $material ? 'draft' : $currentStatus;
+        $status =$currentStatus === 'published' && $material ? 'draft' : $currentStatus;
 
         $result = DB::transaction(function () use ($listing, $patch, $type, $stockQuantity, $inventoryReady, $status, $currentStatus) {
             $stock = $inventoryReady ? ListingInventory::query()->find($listing->id) : null;

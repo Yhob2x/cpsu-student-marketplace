@@ -7,7 +7,8 @@ final class Permissions
 {
     public const STAFF_ROLES = ['campus_reviewer', 'university_admin', 'system_admin', 'establishment'];
 
-    private const MATERIAL_FIELDS = ['title', 'description', 'categoryId', 'type', 'campusId', 'condition'];
+    // Every publicly shown field except price and stock sends a published listing back to review.
+    private const MATERIAL_FIELDS = ['title', 'description', 'categoryId', 'type', 'campusId', 'condition', 'priceBasis', 'handoffNote'];
 
     public static function isStaffAccount(array $roles): bool
     {

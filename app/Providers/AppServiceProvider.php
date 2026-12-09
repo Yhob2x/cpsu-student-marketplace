@@ -23,6 +23,9 @@ class AppServiceProvider extends ServiceProvider
             if (! config('marketplace.cookie_secure') || strlen((string) config('marketplace.jwt_secret')) < 32) {
                 throw new RuntimeException('Unsafe production configuration: enable secure cookies and set JWT_SECRET.');
             }
+            if (config('app.debug')) {
+                throw new RuntimeException('Unsafe production configuration: set APP_DEBUG=false.');
+            }
         }
 
         // Production and isolated HTTPS device QA use a same-host reverse proxy.

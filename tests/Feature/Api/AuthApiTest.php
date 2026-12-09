@@ -267,6 +267,24 @@ class AuthApiTest extends TestCase
         $this->withToken($tokens->sign($system->id))->getJson('/api/v1/__test/reviewer')->assertStatus(403);
     }
 
+    public function test_session_restores_do_not_spend_the_strict_sign_in_budget(): void
+    {
+        config(['marketplace.rate_limits.auth_per_15_minutes' => 30]);
+
+        // A campus NAT shares one IP: page loads (refresh) and sign-outs must keep working past the login budget.
+        foreach (range(1, 40) as $_) {
+            $this->postJson('/api/v1/auth/refresh')->assertNoContent();
+        }
+        $this->assertNotSame(429, $this->postJson('/api/v1/auth/logout')->status());
+        $this->getJson('/api/v1/auth/registration-policy')->assertOk();
+
+        // Distinct emails, so the per-account lockout does not answer first.
+        foreach (range(1, 30) as $i) {
+            $this->postJson('/api/v1/auth/login', ['email' => "nobody{$i}@example.test", 'password' => 'wrong-password'])->assertStatus(401);
+        }
+        $this->postJson('/api/v1/auth/login', ['email' => 'nobody31@example.test', 'password' => 'wrong-password'])->assertStatus(429);
+    }
+
     public function test_the_301st_write_is_rate_limited_with_retry_instructions(): void
     {
         foreach (range(1, 300) as $_) {

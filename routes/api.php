@@ -43,10 +43,15 @@ Route::get('admin/dashboard', [UniversityDashboardController::class, 'show'])
 Route::prefix('v1')
     ->middleware($marketplaceApiMiddleware)
     ->group(function () {
-        Route::prefix('auth')->middleware(ApiRateLimit::class.':auth')->group(function () {
+        Route::prefix('auth')->group(function () {
+            // The strict per-IP bucket guards credential guessing only. Campus NAT puts many students behind
+            // one IP, and the SPA refreshes on every load, so refresh, logout and the policy read stay on the
+            // global budget; a refresh token is 48 random bytes and cannot be guessed.
+            Route::middleware(ApiRateLimit::class.':auth')->group(function () {
+                Route::post('register', [AuthController::class, 'register']);
+                Route::post('login', [AuthController::class, 'login'])->middleware(AccountLoginThrottle::class);
+            });
             Route::get('registration-policy', [AuthController::class, 'registrationPolicy']);
-            Route::post('register', [AuthController::class, 'register']);
-            Route::post('login', [AuthController::class, 'login'])->middleware(AccountLoginThrottle::class);
             Route::post('refresh', [AuthController::class, 'refresh']);
             Route::post('logout', [AuthController::class, 'logout']);
         });

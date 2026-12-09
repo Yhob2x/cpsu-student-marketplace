@@ -284,7 +284,7 @@ export function Dashboard() {
     editInFlight.current = true;
     setSavingEdit(true); setSaveStage('saving'); setPhotoProgress(null); setErr(''); setOk('');
     try {
-      await api(`/seller/listings/${editing.id}`, { method: 'PATCH', body: { type: cat.listingType, categoryId: cat.id, title: d.title, description: d.description, price: Number(d.price), priceBasis: d.priceBasis || undefined, condition: cat.listingType === 'physical_product' ? d.condition || null : null, stockQuantity: cat.listingType === 'physical_product' && editing.stockQuantity != null && d.stockQuantity !== '' ? Number(d.stockQuantity) : undefined } });
+      const saved = await api<{ status: string }>(`/seller/listings/${editing.id}`, { method: 'PATCH', body: { type: cat.listingType, categoryId: cat.id, title: d.title, description: d.description, price: Number(d.price), priceBasis: d.priceBasis || undefined, condition: cat.listingType === 'physical_product' ? d.condition || null : null, stockQuantity: cat.listingType === 'physical_product' && editing.stockQuantity != null && d.stockQuantity !== '' ? Number(d.stockQuantity) : undefined } });
       let uploadFailure = '';
       let coverFailure = '';
       const uploadedIds: number[] = [];
@@ -305,11 +305,13 @@ export function Dashboard() {
         try { await api(`/seller/listings/${editing.id}/media/cover`, { method: 'PATCH', body: { mediaId: coverMediaId } }); }
         catch (x) { coverFailure = `Cover photo was not changed. ${explain(x)}`; }
       }
+      // Changing public details takes a published listing out of public view until it is approved again.
+      const backToReview = editing.status === 'published' && saved.status === 'draft';
       setPhotoProgress(null); setSaveStage('refreshing');
       setEditing(null); setEditFiles([]); setEditCover(null); setEditSelectionError(''); setEditDirty(false);
       await load();
       if (uploadFailure || coverFailure) { showActionFeedback({ kind: 'warning', title: 'Listing partially updated', message: 'Details were saved, but some photo changes need attention.' }); setErr(`Listing details were saved. ${uploadFailure ? `${uploadFailure} Select Edit to retry only the remaining photos. ` : ''}${coverFailure}`.trim()); }
-      else { showActionFeedback({ kind: 'success', title: 'Listing updated', message: 'Your changes were saved successfully.' }); setOk(files.length ? `${files.length} ${files.length === 1 ? 'photo' : 'photos'} saved. Submit the listing for review again before it appears publicly.` : 'Listing updated.'); }
+      else { showActionFeedback({ kind: 'success', title: 'Listing updated', message: 'Your changes were saved successfully.' }); setOk(files.length ? `${files.length} ${files.length === 1 ? 'photo' : 'photos'} saved. Submit the listing for review again before it appears publicly.` : backToReview ? 'Listing updated. These changes need campus review, so submit the listing for review again before it appears publicly.' : 'Listing updated.'); }
     } catch (x) { setErr(explain(x)); showActionFeedback({ kind: 'error', title: 'Could not save listing', message: explain(x) }); }
     finally { editInFlight.current = false; setSavingEdit(false); setPhotoProgress(null); }
   };

@@ -144,7 +144,8 @@ header.top .site-masthead .brand-short { font: 700 19px/1.2 var(--font-body); co
   }
   .tabbar.site-tabbar .site-tabbar__tabs a[data-highlighted="true"] {
     flex-basis: var(--tab-expansion);
-    color: var(--forest);
+    /* The darker green keeps 4.5:1 even on the strongest tint of the sliding highlight (34% leaf). */
+    color: var(--color-primary-dark, var(--forest));
     font-weight: 700;
   }
   .tabbar.site-tabbar a svg { display: block; flex: none; width: 22px; height: 22px; }

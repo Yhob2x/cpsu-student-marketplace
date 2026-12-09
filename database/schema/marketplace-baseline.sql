@@ -486,7 +486,7 @@ CREATE TABLE `UserRole` (
   CONSTRAINT `UserRole_campusId_fkey` FOREIGN KEY (`campusId`) REFERENCES `Campus` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `UserRole_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `User` (`id`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE TABLE `inquirymessage` (
+CREATE TABLE `InquiryMessage` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `threadId` int(11) NOT NULL,
   `authorUserId` int(11) NOT NULL,

@@ -42,8 +42,9 @@ class DatabaseSeeder extends Seeder
 
     public function run(): void
     {
-        if (app()->isProduction()) {
-            throw new RuntimeException('Refusing to seed demo data in production.');
+        // Demo accounts share a password published in this repository: never create them on a reachable host.
+        if (! app()->environment('local', 'testing')) {
+            throw new RuntimeException('Refusing to seed demo data outside local and testing environments.');
         }
 
         foreach (self::CAMPUSES as [$code, $name]) {

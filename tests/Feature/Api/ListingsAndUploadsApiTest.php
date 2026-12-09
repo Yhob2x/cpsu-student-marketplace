@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\UserRole;
 use App\Services\AccessTokens;
 use App\Services\MediaStorage;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\UploadedFile;
@@ -360,6 +361,16 @@ class ListingsAndUploadsApiTest extends TestCase
         $this->assertNull($listing->fresh()->deletedAt);
     }
 
+    public function test_each_student_can_own_only_one_store(): void
+    {
+        $body = ['storeName' => 'Second Shop', 'description' => 'Another store for the same student'];
+        $this->as($this->seller)->postJson('/api/v1/seller/store', $body)->assertStatus(409)->assertJsonPath('error.code', 'store_exists');
+
+        // The database also refuses it, so two simultaneous requests cannot both pass the check.
+        $this->expectException(UniqueConstraintViolationException::class);
+        SellerProfile::create(['ownerUserId' => $this->seller->id, 'campusId' => $this->campus->id, 'storeName' => 'Race', 'description' => 'Concurrent insert']);
+    }
+
     public function test_seller_without_a_store_receives_json_null(): void
     {
         $this->as($this->buyer)->get('/api/v1/seller/store')->assertOk()->assertContent('null');
@@ -463,6 +474,21 @@ class ListingsAndUploadsApiTest extends TestCase
 
         $this->as($this->seller)->patchJson("/api/v1/seller/listings/{$listing->id}", ['stockQuantity' => 7])->assertJsonPath('status', 'published');
         $this->as($this->seller)->patchJson("/api/v1/seller/listings/{$listing->id}", ['title' => 'A changed title'])->assertJsonPath('status', 'draft');
+    }
+
+    public function test_public_text_edits_return_published_listing_to_review(): void
+    {
+        $unchanged = $this->listing();
+        $this->as($this->seller)->patchJson("/api/v1/seller/listings/{$unchanged->id}", ['handoffNote' => '', 'priceBasis' => $unchanged->priceBasis])
+            ->assertOk()->assertJsonPath('status', 'published');
+
+        $note = $this->listing();
+        $this->as($this->seller)->patchJson("/api/v1/seller/listings/{$note->id}", ['handoffNote' => 'Text me at 0917 000 0000'])
+            ->assertOk()->assertJsonPath('status', 'draft');
+
+        $basis = $this->listing();
+        $this->as($this->seller)->patchJson("/api/v1/seller/listings/{$basis->id}", ['priceBasis' => 'per hour'])
+            ->assertOk()->assertJsonPath('status', 'draft');
     }
 
     public function test_new_photo_on_published_listing_requires_review_and_is_audited(): void

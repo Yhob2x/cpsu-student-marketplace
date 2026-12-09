@@ -55,12 +55,12 @@ Click Report this listing on a listing, or Report this seller on a store page. C
 A campus reviewer investigates and records the outcome. The seller is not told who reported them.
 
 # Troubleshooting
-Your CPSU affiliation is still being verified: wait for a campus reviewer, and watch Profile and Notifications for the decision.
-Add at least one photo and a price before submitting: edit the draft, add them, save, then submit again.
-A photo is refused: use JPEG, PNG or WebP files of 3 MB or less, with no more than 5 photos per listing.
-You are offline: reconnect to the internet, then click Retry.
-Alerts do not arrive: enable them under Notification preferences and allow notifications in your browser settings. On iPhone, install the app first.
-Cannot sign in or forgot your password: contact the marketplace administrator.
+Your CPSU affiliation is still being verified: Wait for a campus reviewer, and watch Profile and Notifications for the decision.
+Add at least one photo and a price before submitting: Edit the draft, add them, save, then submit again.
+A photo is refused: Use JPEG, PNG or WebP files of 3 MB or less, with no more than 5 photos per listing.
+You are offline: Reconnect to the internet, then click Retry.
+Alerts do not arrive: Enable them under Notification preferences and allow notifications in your browser settings. On iPhone, install the app first.
+Cannot sign in or forgot your password: Contact the marketplace administrator.
 TEXT;
 
     public const IMAGE_SLOTS = ['hero', 'steps', 'cta'];
